@@ -2,6 +2,9 @@ const express = require('express');
 const cors = require('cors');
 const { MongoClient } = require('mongodb');
 const shopRoute = require('./Route/ShopRoute');
+const restaurantRoutes = require('./Route/restaurantRoutes');
+const menuRoutes = require('./Route/menuRoutes');
+const reviewRoutes = require('./Route/reviewRoutes');
 
 const app = express();
 const port = process.env.PORT || 3000;
@@ -20,6 +23,9 @@ app.use(express.urlencoded({ extended: true }));
 
 // Routes
 app.use('/api/v1/shop', shopRoute);
+app.use('/api/v1/restaurant', restaurantRoutes);
+app.use('/api/v1/menu', menuRoutes);
+app.use('/api/v1/reviews', reviewRoutes);
 
 // Error handling middleware
 app.use((err, req, res, next) => {
