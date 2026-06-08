@@ -1,68 +1,78 @@
-const express = require('express');
-const cors = require('cors');
-const { MongoClient } = require('mongodb');
-const shopRoute = require('./Route/ShopRoute');
+const express  = require('express');
+const cors     = require('cors');
+const mongoose = require('mongoose');
+const dotenv   = require('dotenv');
+const path     = require('path');
+
+dotenv.config();
+
+const shopRoute        = require('./Route/ShopRoute');
 const restaurantRoutes = require('./Route/restaurantRoutes');
-const menuRoutes = require('./Route/menuRoutes');
-const reviewRoutes = require('./Route/reviewRoutes');
+const menuRoutes       = require('./Route/menuRoutes');
+const reviewRoutes     = require('./Route/reviewRoutes');
+const userRoutes       = require('./Route/userRoutes');
+const messageRoutes    = require('./Route/messageRoutes');
+const packageRoutes    = require('./Route/packageRoutes');
 
-const app = express();
+const app  = express();
 const port = process.env.PORT || 3000;
+const MONGODB_URI = process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/POS';
 
-// MongoDB connection URL
-const url = 'mongodb://127.0.0.1:27017';
-const client = new MongoClient(url, {
-  useNewUrlParser: true,
-  useUnifiedTopology: true
-});
+// ── CORS ──────────────────────────────────────────────
+app.use(cors({
+  origin: function (origin, callback) {
+    const allowed = [
+      'http://localhost:5173',
+      'http://localhost:3000',
+      'http://127.0.0.1:5173',
+      'http://127.0.0.1:3000',
+      process.env.FRONTEND_URL
+    ].filter(Boolean);
+    if (!origin) return callback(null, true);
+    if (allowed.includes(origin)) return callback(null, true);
+    callback(new Error(`CORS blocked: ${origin}`));
+  },
+  credentials: true,
+  methods: ['GET','POST','PUT','DELETE','OPTIONS','PATCH'],
+  allowedHeaders: ['Content-Type','Authorization','X-Requested-With']
+}));
 
-// Middleware
-app.use(cors()); // Enable CORS
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
+app.use(express.json({ limit: '10mb' }));
+app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 
-// Routes
-app.use('/api/v1/shop', shopRoute);
+// ── Routes ────────────────────────────────────────────
+app.use('/api/v1/shop',       shopRoute);
 app.use('/api/v1/restaurant', restaurantRoutes);
-app.use('/api/v1/menu', menuRoutes);
-app.use('/api/v1/reviews', reviewRoutes);
+app.use('/api/v1/menu',       menuRoutes);
+app.use('/api/v1/reviews',    reviewRoutes);
+app.use('/api/users',         userRoutes);
+app.use('/api/chat',          messageRoutes);
+app.use('/api/packages',      packageRoutes);
 
-// Error handling middleware
+app.get('/', (req, res) => res.json({ message: 'WebPoint POS API v2', status: 'ok' }));
+
+app.use((req, res) => res.status(404).json({ success: false, message: `${req.originalUrl} not found` }));
 app.use((err, req, res, next) => {
-  console.error(err.stack);
-  res.status(500).json({ error: 'Something went wrong!' });
+  console.error('Server error:', err.message);
+  res.status(500).json({ success: false, message: err.message || 'Server error' });
 });
 
-// Connect to MongoDB and start server
-async function connectDB() {
+// ── Start ─────────────────────────────────────────────
+async function start() {
   try {
-    await client.connect();
-    console.log("✅ Connected successfully to MongoDB");
-
-    // Store db instance in app.locals so routes can access it
-    app.locals.db = client.db('POS');
-
-    // Start server
+    await mongoose.connect(MONGODB_URI);
+    console.log('✅ MongoDB connected');
     app.listen(port, () => {
-      console.log(`🚀 Server running on port ${port}`);
+      console.log(`🚀 Server on http://localhost:${port}`);
+      console.log(`👥 Users API: http://localhost:${port}/api/users`);
+      console.log(`💬 Chat API:  http://localhost:${port}/api/chat`);
+      console.log(`📦 Pkgs API:  http://localhost:${port}/api/packages`);
     });
   } catch (err) {
-    console.error("❌ Failed to connect to MongoDB", err);
+    console.error('❌ Startup failed:', err);
     process.exit(1);
   }
 }
 
-// Graceful shutdown
-process.on('SIGINT', async () => {
-  try {
-    await client.close();
-    console.log('🔌 MongoDB connection closed');
-    process.exit(0);
-  } catch (err) {
-    console.error('⚠️ Error closing MongoDB connection', err);
-    process.exit(1);
-  }
-});
-
-// Initialize app
-connectDB();
+start();
