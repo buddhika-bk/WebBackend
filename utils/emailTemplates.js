@@ -1,3 +1,8 @@
+const bank = require('./bankDetails');
+
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const payLink = (user) => `${(process.env.FRONTEND_URL || 'http://localhost:5173').replace(/\/$/, '')}/${user.userType === 'business' ? 'business' : 'personal'}/dashboard?tab=payment`;
+
 const base = (content, title) => `
 <!DOCTYPE html>
 <html lang="en">
@@ -133,8 +138,15 @@ module.exports = {
         <div class="inforow"><span class="infolabel">Amount</span><span class="infoval" style="color:#0ea5e9;font-size:1rem;">LKR ${invoice.amount.toLocaleString()}</span></div>
         <div class="inforow"><span class="infolabel">Due Date</span><span class="infoval">${invoice.dueDate ? new Date(invoice.dueDate).toLocaleDateString() : 'N/A'}</span></div>
       </div>
-      <div class="alert">💡 Please pay before the due date using bank transfer to avoid service interruption.</div>
-      <p class="text"><strong>Bank Details:</strong><br/>Commercial Bank of Ceylon<br/>Account: WebPoint Solutions<br/>Acc No: 1234567890<br/>Reference: ${invoice.invoiceNo}</p>
+      <p class="text"><strong>Pay by bank transfer</strong></p>
+      <div class="infobox">
+        <div class="inforow"><span class="infolabel">Bank</span><span class="infoval">${esc(bank.bank)}</span></div>
+        <div class="inforow"><span class="infolabel">Account Name</span><span class="infoval">${esc(bank.accountName)}</span></div>
+        <div class="inforow"><span class="infolabel">Account Number</span><span class="infoval">${esc(bank.accountNumber)}</span></div>
+        <div class="inforow"><span class="infolabel">Reference</span><span class="infoval">${invoice.invoiceNo}</span></div>
+      </div>
+      <p class="text">After the transfer, open Payments in your dashboard and send us the reference or a photo of the slip. We confirm it as soon as the money arrives.</p>
+      <div style="text-align:center;"><a href="${payLink(user)}" class="btn">View invoice &amp; send slip</a></div>
     `, 'New Invoice');
     return { subject: `Invoice ${invoice.invoiceNo} — WebPoint POS`, html };
   },
@@ -154,6 +166,31 @@ module.exports = {
       <div class="success">✓ Payment processed successfully. Thank you!</div>
     `, 'Payment Confirmed');
     return { subject: `Payment Confirmed — ${invoice.invoiceNo} — WebPoint POS`, html };
+  },
+
+  paymentSubmitted(client, invoice, pkg) {
+    const html = base(`
+      <p class="greeting">Client sent a payment 🏦</p>
+      <p class="text"><strong>${esc(getName(client))}</strong> says they paid this invoice by bank transfer. Please check the account, then confirm it in the dashboard.</p>
+      <div class="infobox">
+        <div class="inforow"><span class="infolabel">Invoice</span><span class="infoval">${invoice.invoiceNo}</span></div>
+        <div class="inforow"><span class="infolabel">Project</span><span class="infoval">${esc(pkg.title)}</span></div>
+        <div class="inforow"><span class="infolabel">Amount</span><span class="infoval">LKR ${invoice.amount.toLocaleString()}</span></div>
+        <div class="inforow"><span class="infolabel">Reference</span><span class="infoval">${esc(invoice.transactionId) || 'See the attached slip'}</span></div>
+      </div>
+    `, 'Payment to check');
+    return { subject: `Payment to check — ${invoice.invoiceNo} — WebPoint POS`, html };
+  },
+
+  paymentRejected(user, invoice, pkg) {
+    const html = base(`
+      <p class="greeting">We could not confirm your payment</p>
+      <p class="text">Hi <strong>${esc(getName(user))}</strong>, we checked your payment for <strong>${invoice.invoiceNo}</strong> (${esc(pkg.title)}) and need your help.</p>
+      <div class="alert">${esc(invoice.rejectReason)}</div>
+      <p class="text">Please send the correct reference or slip from Payments in your dashboard, or message us if you have questions.</p>
+      <div style="text-align:center;"><a href="${payLink(user)}" class="btn">Open the invoice</a></div>
+    `, 'Payment needs attention');
+    return { subject: `Please check your payment — ${invoice.invoiceNo} — WebPoint POS`, html };
   },
 
   agreementReady(user, agreement, pkg) {

@@ -19,10 +19,15 @@ const messageSchema = new mongoose.Schema({
   },
   content: {
     type: String,
-    required: true,
+    default: '',
     trim: true,
     maxlength: 2000
   },
+  // Images / documents shared in the chat (stored privately, see utils/privateUploads)
+  attachments: [{
+    name: String, stored: String, size: Number, mime: String,
+    kind: { type: String, enum: ['image', 'file'], default: 'file' },
+  }],
   isRead:  { type: Boolean, default: false },
   readAt:  Date
 }, { timestamps: true });

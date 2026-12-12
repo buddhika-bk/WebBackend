@@ -5,9 +5,17 @@ const invoiceSchema = new mongoose.Schema({
   description:   { type: String },
   amount:        { type: Number, required: true },
   dueDate:       { type: Date },
-  status:        { type: String, enum: ['pending','paid','overdue'], default: 'pending' },
-  paidDate:      Date,
-  transactionId: String,
+  // pending → submitted (client sent transfer details) → paid, or back to pending with a reason
+  status:        { type: String, enum: ['pending','submitted','paid','overdue'], default: 'pending' },
+  paidDate:      Date,    // when the team confirmed the money arrived
+  transactionId: String,  // transfer reference given by the client
+  paidOn:        Date,    // transfer date given by the client
+  payNote:       String,
+  submittedAt:   Date,
+  slip:          { type: new mongoose.Schema({ name: String, stored: String, size: Number, mime: String, kind: String }, { _id: false }) },
+  rejectedAt:    Date,
+  rejectReason:  String,
+  confirmedBy:   { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
   paymentMethod: { type: String, default: 'bank_transfer' }
 }, { timestamps: true });
 
@@ -49,6 +57,17 @@ const holdInfoSchema = new mongoose.Schema({
   adminNotes:         String
 });
 
+// Project team. Staff only see a project when they are an active member (admins see all).
+const memberSchema = new mongoose.Schema({
+  user:     { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+  role:     { type: String, enum: ['pm', 'developer', 'supervisor', 'designer'], required: true },
+  active:   { type: Boolean, default: true },
+  addedBy:  { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+  addedAt:  { type: Date, default: Date.now },
+  removedBy:{ type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+  removedAt: Date
+});
+
 const packageSchema = new mongoose.Schema({
   userId: {
     type: mongoose.Schema.Types.ObjectId,
@@ -82,11 +101,14 @@ const packageSchema = new mongoose.Schema({
   invoices:       [invoiceSchema],
   agreements:     [agreementSchema],
   holdInfo:       { type: holdInfoSchema, default: () => ({}) },
+  members:        [memberSchema],
   adminNotes:     String,
   // For progress page — project-level info
   projectTitle:   String,
   clientName:     String,
   deadline:       Date
 }, { timestamps: true });
+
+packageSchema.index({ 'members.user': 1 });
 
 module.exports = mongoose.model('Package', packageSchema);

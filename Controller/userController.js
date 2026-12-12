@@ -1,6 +1,7 @@
 const User = require('../models/User');
 const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
+const { audit } = require('../utils/audit');
 
 // Generate JWT Token
 const generateToken = (id) => {
@@ -51,10 +52,11 @@ exports.registerUser = async (req, res) => {
           message: 'Company name and contact person are required for business users'
         });
       }
-    } else if (userType !== 'admin') {
+    } else {
+      // Public sign-up is for customers only. Admins are seeded; staff are registered by an admin.
       return res.status(400).json({
         success: false,
-        message: 'Invalid user type. Must be personal, business, or admin'
+        message: 'Invalid user type. Must be personal or business'
       });
     }
 
@@ -84,7 +86,9 @@ exports.registerUser = async (req, res) => {
         isEmailVerified: user.isEmailVerified,
         profile: user.profile,
         personalDetails: user.personalDetails,
-        businessDetails: user.businessDetails
+        businessDetails: user.businessDetails,
+        staffRole: user.staffRole,
+        staffDetails: user.staffDetails
       }
     });
   } catch (error) {
@@ -138,6 +142,16 @@ exports.loginUser = async (req, res) => {
       });
     }
 
+    // Separate sign-in portals: the admin page only accepts admins, the staff page only staff
+    const PORTALS = {
+      admin: { types: ['admin'], message: 'This sign-in is for administrators only. Staff members please use the staff sign-in.' },
+      staff: { types: ['staff'], message: 'This sign-in is for WebPoint staff only.' },
+    };
+    const portal = PORTALS[req.body.portal];
+    if (portal && !portal.types.includes(user.userType)) {
+      return res.status(403).json({ success: false, code: 'WRONG_PORTAL', message: portal.message });
+    }
+
     // Update last login
     user.lastLogin = Date.now();
     await user.save();
@@ -155,7 +169,9 @@ exports.loginUser = async (req, res) => {
         isActive: user.isActive,
         profile: user.profile,
         personalDetails: user.personalDetails,
-        businessDetails: user.businessDetails
+        businessDetails: user.businessDetails,
+        staffRole: user.staffRole,
+        staffDetails: user.staffDetails
       }
     });
   } catch (error) {
@@ -186,6 +202,8 @@ exports.getMe = async (req, res) => {
         profile: user.profile,
         personalDetails: user.personalDetails,
         businessDetails: user.businessDetails,
+        staffRole: user.staffRole,
+        staffDetails: user.staffDetails,
         createdAt: user.createdAt,
         lastLogin: user.lastLogin
       }
@@ -216,7 +234,8 @@ exports.updateProfile = async (req, res) => {
     }
 
     if (req.body.profile) {
-      Object.assign(user.profile, req.body.profile);
+      const { avatar, ...rest } = req.body.profile; // the photo is only set through the upload endpoint
+      Object.assign(user.profile, rest);
     }
 
     await user.save();
@@ -230,7 +249,12 @@ exports.updateProfile = async (req, res) => {
         userType: user.userType,
         profile: user.profile,
         personalDetails: user.personalDetails,
-        businessDetails: user.businessDetails
+        businessDetails: user.businessDetails,
+        staffRole: user.staffRole,
+        staffDetails: user.staffDetails,
+        isActive: user.isActive,
+        isEmailVerified: user.isEmailVerified,
+        createdAt: user.createdAt
       }
     });
   } catch (error) {
@@ -425,7 +449,9 @@ exports.verifyEmail = async (req, res) => {
 // @access  Private/Admin
 exports.getAllUsers = async (req, res) => {
   try {
-    const users = await User.find({}).select('-password');
+    // Staff only see customer accounts; admins see everyone
+    const filter = req.user.userType === 'admin' ? {} : { userType: { $in: ['personal', 'business'] } };
+    const users = await User.find(filter).select('-password');
     res.status(200).json({
       success: true,
       count: users.length,
@@ -447,6 +473,9 @@ exports.getAllUsers = async (req, res) => {
 exports.getUserById = async (req, res) => {
   try {
     const user = await User.findById(req.params.id).select('-password');
+    if (user && req.user.userType !== 'admin' && !['personal', 'business'].includes(user.userType)) {
+      return res.status(403).json({ success: false, message: 'Only an admin can view team accounts.' });
+    }
     if (!user) {
       return res.status(404).json({
         success: false,
@@ -470,6 +499,32 @@ exports.getUserById = async (req, res) => {
 // @desc    Update user (Admin only)
 // @route   PUT /api/users/:id
 // @access  Private/Admin
+// @desc    Admin sets a new password for a customer or staff account
+// @route   PUT /api/users/:id/password
+// @access  Admin
+exports.adminSetPassword = async (req, res) => {
+  try {
+    const user = await User.findById(req.params.id).select('+password');
+    if (!user) return res.status(404).json({ success: false, message: 'User not found' });
+    if (user.userType === 'admin' && String(user._id) !== String(req.user._id)) {
+      return res.status(403).json({ success: false, message: 'Another admin must change their own password.' });
+    }
+    const { password } = req.body;
+    if (!password || String(password).length < 8) {
+      return res.status(400).json({ success: false, message: 'The new password must be at least 8 characters.' });
+    }
+    user.password = String(password);
+    user.resetPasswordToken = undefined;
+    user.resetPasswordExpire = undefined;
+    await user.save();
+    audit(req, { entity: { type: 'user', id: String(user._id) }, action: 'user.password_set', meta: { email: user.email } });
+    res.json({ success: true, message: 'Password updated' });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ success: false, message: 'Could not update the password' });
+  }
+};
+
 exports.updateUser = async (req, res) => {
   try {
     const user = await User.findById(req.params.id);
@@ -480,11 +535,57 @@ exports.updateUser = async (req, res) => {
       });
     }
 
+    const isAdmin = req.user.userType === 'admin';
+    if (!isAdmin && !['personal', 'business'].includes(user.userType)) {
+      return res.status(403).json({ success: false, message: 'Only an admin can change team accounts.' });
+    }
+    if (user.userType === 'staff') {
+      return res.status(400).json({ success: false, message: 'Manage staff accounts from Staff & Roles.' });
+    }
     const { isActive, userType } = req.body;
-    if (isActive !== undefined) user.isActive = isActive;
-    if (userType) user.userType = userType;
+    if (isActive !== undefined) {
+      if (user._id.toString() === req.user.id && !isActive) {
+        return res.status(400).json({ success: false, message: 'You cannot deactivate your own account' });
+      }
+      user.isActive = isActive;
+    }
+    if (userType && isAdmin && userType !== user.userType) {
+      // Customers can switch between personal and business; admin rights are never granted from this form
+      if (!['personal', 'business'].includes(userType) || !['personal', 'business'].includes(user.userType)) {
+        return res.status(400).json({ success: false, message: 'Only personal and business accounts can switch type.' });
+      }
+      user.userType = userType;
+    }
+
+    // Profile details (whitelisted)
+    const pick = (src, keys) => Object.fromEntries(keys.filter((k) => src?.[k] !== undefined).map((k) => [k, typeof src[k] === 'string' ? src[k].trim() : src[k]]));
+    const ADDR = ['street', 'city', 'country', 'zipCode'];
+    const { personalDetails: pd, businessDetails: bd, profile } = req.body;
+    if (pd && typeof pd === 'object') {
+      const cur = user.personalDetails?.toObject?.() || user.personalDetails || {};
+      user.personalDetails = { ...cur, ...pick(pd, ['firstName', 'lastName', 'phoneNumber']),
+        address: { ...(cur.address || {}), ...pick(pd.address, ADDR) } };
+    }
+    if (bd && typeof bd === 'object') {
+      const cur = user.businessDetails?.toObject?.() || user.businessDetails || {};
+      user.businessDetails = { ...cur, ...pick(bd, ['companyName', 'contactPerson', 'businessPhone', 'industry', 'website']),
+        businessAddress: { ...(cur.businessAddress || {}), ...pick(bd.businessAddress, ADDR) } };
+    }
+    if (profile?.preferences && typeof profile.preferences === 'object') {
+      const pr = profile.preferences;
+      const cur = user.profile?.preferences?.toObject?.() || user.profile?.preferences || {};
+      user.set('profile.preferences', { ...cur, ...pick(pr, ['language', 'timezone']),
+        notifications: { ...(cur.notifications || {}), ...pick(pr.notifications, ['email', 'sms']) } });
+    }
+    if (user.userType === 'personal' && (!user.personalDetails?.firstName || !user.personalDetails?.lastName)) {
+      return res.status(400).json({ success: false, message: 'First and last name are required.' });
+    }
+    if (user.userType === 'business' && (!user.businessDetails?.companyName || !user.businessDetails?.contactPerson)) {
+      return res.status(400).json({ success: false, message: 'Company name and contact person are required.' });
+    }
 
     await user.save();
+    audit(req, { entity: { type: 'user', id: String(user._id) }, action: 'user.updated', meta: { email: user.email } });
 
     res.status(200).json({
       success: true,
@@ -519,6 +620,9 @@ exports.deleteUser = async (req, res) => {
         success: false,
         message: 'You cannot delete your own admin account'
       });
+    }
+    if (req.user.userType !== 'admin' && !['personal', 'business'].includes(user.userType)) {
+      return res.status(403).json({ success: false, message: 'Only an admin can delete team accounts.' });
     }
 
     await user.deleteOne();
@@ -564,5 +668,101 @@ exports.getUserStats = async (req, res) => {
       message: 'Server Error',
       error: error.message
     });
+  }
+};
+
+// @desc    Create a customer account (Admin only). No email is sent; the admin shares the password.
+// @route   POST /api/users
+// @access  Private/Admin
+exports.adminCreateUser = async (req, res) => {
+  try {
+    const { email, password, userType, personalDetails = {}, businessDetails = {}, isActive = true } = req.body;
+    const fail = (message) => res.status(400).json({ success: false, message });
+
+    // Staff are registered in Staff & Roles; admins are never created from here
+    if (!['personal', 'business'].includes(userType)) return fail('Choose a personal or business account.');
+    if (!email || !/^\S+@\S+\.\S+$/.test(email)) return fail('Enter a valid email address.');
+    if (!password || String(password).length < 8) return fail('Set a password of at least 8 characters.');
+    if (await User.exists({ email: String(email).toLowerCase().trim() })) return fail('An account with this email already exists.');
+
+    const pick = (o, keys) => Object.fromEntries(keys.filter((k) => o[k] !== undefined && o[k] !== '').map((k) => [k, o[k]]));
+    let details = {};
+    if (userType === 'personal') {
+      if (!personalDetails.firstName || !personalDetails.lastName) return fail('First and last name are required.');
+      details = { personalDetails: { ...pick(personalDetails, ['firstName', 'lastName', 'phoneNumber']), address: pick(personalDetails.address || {}, ['city', 'country']) } };
+    } else {
+      if (!businessDetails.companyName || !businessDetails.contactPerson) return fail('Company name and contact person are required.');
+      details = { businessDetails: { ...pick(businessDetails, ['companyName', 'contactPerson', 'businessPhone', 'industry', 'website']), businessAddress: pick(businessDetails.businessAddress || {}, ['city', 'country']) } };
+    }
+
+    const user = await User.create({ email, password, userType, isActive: !!isActive, isEmailVerified: true, ...details });
+    await audit(req, { entity: { type: 'user', id: String(user._id) }, action: 'user.created', toState: userType, meta: { email: user.email } });
+
+    const out = user.toObject();
+    delete out.password;
+    res.status(201).json({ success: true, user: out });
+  } catch (error) {
+    res.status(400).json({ success: false, message: error.errors ? Object.values(error.errors)[0].message : 'Could not create the user.' });
+  }
+};
+
+
+// ── Profile photo / company logo ─────────────────────────
+const avatarMulter = require('multer');
+const avatarPath = require('path');
+const avatarFs = require('fs');
+const AVATAR_DIR = avatarPath.join(__dirname, '..', 'uploads', 'avatars');
+avatarFs.mkdirSync(AVATAR_DIR, { recursive: true });
+const avatarUpload = avatarMulter({
+  storage: avatarMulter.diskStorage({
+    destination: (req, file, cb) => cb(null, AVATAR_DIR),
+    filename: (req, file, cb) => cb(null, `${req.user._id}-${Date.now()}${avatarPath.extname(file.originalname).toLowerCase()}`),
+  }),
+  limits: { fileSize: 2 * 1024 * 1024 },
+  fileFilter: (req, file, cb) => {
+    const ok = ['.png', '.jpg', '.jpeg', '.webp'].includes(avatarPath.extname(file.originalname).toLowerCase()) && /^image\//.test(file.mimetype);
+    cb(ok ? null : new Error('Use a PNG, JPG or WebP image.'), ok);
+  },
+}).single('avatar');
+const removeOldAvatar = (url) => {
+  if (!url || !url.startsWith('/uploads/avatars/')) return;
+  try { avatarFs.unlinkSync(avatarPath.join(AVATAR_DIR, avatarPath.basename(url))); } catch {}
+};
+const meOut = (user) => ({
+  id: user._id, _id: user._id, email: user.email, userType: user.userType, profile: user.profile,
+  personalDetails: user.personalDetails, businessDetails: user.businessDetails, staffRole: user.staffRole, staffDetails: user.staffDetails,
+  isActive: user.isActive, isEmailVerified: user.isEmailVerified, createdAt: user.createdAt,
+});
+
+// @route PUT /api/users/me/avatar  (multipart: avatar)
+exports.uploadAvatar = (req, res) => avatarUpload(req, res, async (err) => {
+  if (err) {
+    const message = err.code === 'LIMIT_FILE_SIZE' ? 'The image must be 2 MB or smaller.' : err.message;
+    return res.status(400).json({ success: false, message });
+  }
+  if (!req.file) return res.status(400).json({ success: false, message: 'Choose an image to upload.' });
+  try {
+    const user = await User.findById(req.user._id);
+    removeOldAvatar(user.profile?.avatar);
+    user.set('profile.avatar', `/uploads/avatars/${req.file.filename}`);
+    await user.save();
+    res.json({ success: true, user: meOut(user) });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ success: false, message: 'Could not save the image.' });
+  }
+});
+
+// @route DELETE /api/users/me/avatar
+exports.removeAvatar = async (req, res) => {
+  try {
+    const user = await User.findById(req.user._id);
+    removeOldAvatar(user.profile?.avatar);
+    user.set('profile.avatar', undefined);
+    await user.save();
+    res.json({ success: true, user: meOut(user) });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ success: false, message: 'Could not remove the image.' });
   }
 };

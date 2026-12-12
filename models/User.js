@@ -8,7 +8,8 @@ const userSchema = new mongoose.Schema({
     unique: true,
     lowercase: true,
     trim: true,
-    match: [/^\w+([\.-]?\w+)*@\w+([\.-]?\w+)*(\.\w{2,3})+$/, 'Please provide a valid email']
+    // simple linear-time pattern: the old one backtracked forever on long TLDs (.info, .online…) and froze the server
+    match: [/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/, 'Please provide a valid email']
   },
   password: {
     type: String,
@@ -18,12 +19,19 @@ const userSchema = new mongoose.Schema({
   },
   userType: {
     type: String,
-    enum: ['personal', 'business', 'admin'],
+    enum: ['personal', 'business', 'admin', 'staff'],
     required: [true, 'Please specify user type']
   },
   isActive: {
     type: Boolean,
     default: true
+  },
+  // Company staff (userType 'staff'): role key → StaffRole, plus contact details
+  staffRole: { type: String, lowercase: true, trim: true },
+  staffDetails: {
+    fullName: { type: String, trim: true },
+    phone: { type: String, trim: true },
+    jobTitle: { type: String, trim: true },
   },
   lastLogin: {
     type: Date
@@ -58,6 +66,7 @@ const userSchema = new mongoose.Schema({
     },
     contactPerson: { type: String, trim: true }
   },
+  notificationsReadAt: { type: Date },
   profile: {
     avatar: { type: String },
     preferences: {
@@ -82,8 +91,9 @@ const userSchema = new mongoose.Schema({
 
 // Encrypt password before saving
 userSchema.pre('save', async function(next) {
+  // return here: without it an unrelated save (e.g. lastLogin) would re-hash the hash
   if (!this.isModified('password')) {
-    next();
+    return next();
   }
   const salt = await bcrypt.genSalt(10);
   this.password = await bcrypt.hash(this.password, salt);

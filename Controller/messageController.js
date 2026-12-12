@@ -3,6 +3,24 @@ const Conversation = require('../models/Conversation');
 const User         = require('../models/User');
 const sendEmail    = require('../utils/sendEmail');
 const emailTmpl    = require('../utils/emailTemplates');
+const { toAttachment, sendAttachment, removeFiles } = require('../utils/privateUploads');
+
+// The stored path never leaves the server
+const clean = (m) => {
+  const o = m.toObject ? m.toObject() : m;
+  o.attachments = (o.attachments || []).map(({ stored, ...a }) => a);
+  return o;
+};
+const preview = (text, files) => text || (files.length > 1 ? `📎 ${files.length} files`
+  : files[0].kind === 'image' ? '📷 Photo' : `📎 ${files[0].name}`);
+const readBody = (req, res) => {
+  const files = (req.files || []).map(toAttachment('support'));
+  const content = String(req.body?.content || '').trim();
+  if (!content && !files.length) { res.status(400).json({ success: false, message: 'Write a message or attach a file.' }); return null; }
+  if (content.length > 2000) { removeFiles(files); res.status(400).json({ success: false, message: 'Messages can be up to 2000 characters.' }); return null; }
+  return { files, content };
+};
+
 
 const getOrCreate = async (userId, userType) => {
   let conv = await Conversation.findOne({ userId });
@@ -34,7 +52,7 @@ exports.getMessages = async (req, res) => {
     );
     await Conversation.findByIdAndUpdate(conv._id, { unreadByUser: 0 });
 
-    res.json({ success: true, messages, serverTime: new Date() });
+    res.json({ success: true, messages: messages.map(clean), serverTime: new Date() });
   } catch (e) {
     res.status(500).json({ success: false, message: e.message });
   }
@@ -43,24 +61,26 @@ exports.getMessages = async (req, res) => {
 // ── USER: send message ────────────────────────────────
 exports.sendMessage = async (req, res) => {
   try {
-    const { content } = req.body;
-    if (!content?.trim()) return res.status(400).json({ success: false, message: 'Content required' });
+    const body = readBody(req, res);
+    if (!body) return;
+    const { files, content } = body;
 
     const conv = await getOrCreate(req.user._id, req.user.userType);
     const msg  = await Message.create({
       conversationId: conv._id,
       sender:     req.user._id,
       senderType: 'user',
-      content:    content.trim()
+      content,
+      attachments: files,
     });
 
     await Conversation.findByIdAndUpdate(conv._id, {
-      lastMessage: { content: content.trim(), createdAt: new Date(), senderType: 'user' },
+      lastMessage: { content: preview(content, files), createdAt: new Date(), senderType: 'user' },
       $inc: { unreadByAdmin: 1 }
     });
 
     const populated = await msg.populate('sender', 'email userType personalDetails businessDetails');
-    res.status(201).json({ success: true, message: populated });
+    res.status(201).json({ success: true, message: clean(populated) });
   } catch (e) {
     res.status(500).json({ success: false, message: e.message });
   }
@@ -78,7 +98,7 @@ exports.pollUser = async (req, res) => {
       createdAt: { $gt: since }
     }).sort({ createdAt: 1 }).populate('sender', 'email userType personalDetails businessDetails');
 
-    res.json({ success: true, messages, serverTime: new Date() });
+    res.json({ success: true, messages: messages.map(clean), serverTime: new Date() });
   } catch (e) {
     res.status(500).json({ success: false, message: e.message });
   }
@@ -113,7 +133,7 @@ exports.adminGetMessages = async (req, res) => {
     );
     await Conversation.findByIdAndUpdate(conv._id, { unreadByAdmin: 0 });
 
-    res.json({ success: true, messages, conversation: conv, serverTime: new Date() });
+    res.json({ success: true, messages: messages.map(clean), conversation: conv, serverTime: new Date() });
   } catch (e) {
     res.status(500).json({ success: false, message: e.message });
   }
@@ -122,22 +142,24 @@ exports.adminGetMessages = async (req, res) => {
 // ── ADMIN: send message to user ───────────────────────
 exports.adminSendMessage = async (req, res) => {
   try {
-    const { content } = req.body;
-    if (!content?.trim()) return res.status(400).json({ success: false, message: 'Content required' });
+    const body = readBody(req, res);
+    if (!body) return;
+    const { files, content } = body;
 
     const targetUser = await User.findById(req.params.userId);
-    if (!targetUser) return res.status(404).json({ success: false, message: 'User not found' });
+    if (!targetUser || !['personal', 'business'].includes(targetUser.userType)) { removeFiles(files); return res.status(404).json({ success: false, message: 'User not found' }); }
 
     const conv = await getOrCreate(targetUser._id, targetUser.userType);
     const msg  = await Message.create({
       conversationId: conv._id,
       sender:     req.user._id,
       senderType: 'admin',
-      content:    content.trim()
+      content,
+      attachments: files,
     });
 
     await Conversation.findByIdAndUpdate(conv._id, {
-      lastMessage: { content: content.trim(), createdAt: new Date(), senderType: 'admin' },
+      lastMessage: { content: preview(content, files), createdAt: new Date(), senderType: 'admin' },
       $inc: { unreadByUser: 1 }
     });
 
@@ -148,7 +170,7 @@ exports.adminSendMessage = async (req, res) => {
     }
 
     const populated = await msg.populate('sender', 'email userType personalDetails businessDetails');
-    res.status(201).json({ success: true, message: populated });
+    res.status(201).json({ success: true, message: clean(populated) });
   } catch (e) {
     res.status(500).json({ success: false, message: e.message });
   }
@@ -166,8 +188,20 @@ exports.adminPoll = async (req, res) => {
       createdAt: { $gt: since }
     }).sort({ createdAt: 1 }).populate('sender', 'email userType personalDetails businessDetails');
 
-    res.json({ success: true, messages, serverTime: new Date() });
+    res.json({ success: true, messages: messages.map(clean), serverTime: new Date() });
   } catch (e) {
     res.status(500).json({ success: false, message: e.message });
   }
 };
+
+// ── Attachments: the customer of the conversation, or staff with messages.view ──
+const fileFor = async (req, res, userId) => {
+  const conv = await Conversation.findOne({ userId });
+  const msg = conv && await Message.findOne({ _id: req.params.messageId, conversationId: conv._id });
+  const att = msg?.attachments.id(req.params.fileId);
+  if (!att) return res.status(404).json({ success: false, message: 'File not found' });
+  sendAttachment(res, att, req.query.inline === '1');
+};
+const notFound = (res) => () => res.status(404).json({ success: false, message: 'File not found' });
+exports.userFile = (req, res) => fileFor(req, res, req.user._id).catch(notFound(res));
+exports.adminFile = (req, res) => fileFor(req, res, req.params.userId).catch(notFound(res));

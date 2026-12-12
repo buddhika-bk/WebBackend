@@ -105,3 +105,62 @@ exports.isAdmin = (req, res, next) => {
   }
   next();
 };
+
+// ── Role-based access ────────────────────────────────────────────
+// Admins pass every check. Staff pass when their role grants ALL listed permissions.
+const StaffRole = require('../models/StaffRole');
+const roleCache = new Map(); // key -> { perms, at }
+const ROLE_TTL = 30 * 1000;
+
+const permissionsFor = async (user) => {
+  if (!user) return [];
+  if (user.userType === 'admin') return require('../utils/permissions').KEYS;
+  if (user.userType !== 'staff' || !user.staffRole) return [];
+  const hit = roleCache.get(user.staffRole);
+  if (hit && Date.now() - hit.at < ROLE_TTL) return hit.perms;
+  const role = await StaffRole.findOne({ key: user.staffRole }).lean();
+  const perms = role ? require('../utils/permissions').allowedFor(role.key, role.permissions) : [];
+  roleCache.set(user.staffRole, { perms, at: Date.now() });
+  return perms;
+};
+exports.permissionsFor = permissionsFor;
+exports.clearRoleCache = () => roleCache.clear();
+
+exports.can = (...needed) => async (req, res, next) => {
+  if (!req.user) return res.status(401).json({ success: false, message: 'User not authenticated' });
+  try {
+    const perms = await permissionsFor(req.user);
+    req.permissions = perms;
+    if (needed.every((p) => perms.includes(p))) return next();
+    return res.status(403).json({ success: false, message: 'Your role does not have access to this.' });
+  } catch (e) {
+    return res.status(500).json({ success: false, message: 'Could not check permissions.' });
+  }
+};
+
+// ── Project-level access ─────────────────────────────────────────
+// Admins reach every project. Staff only reach projects where they are an active member;
+// anything else is answered with 404 so the project's existence isn't revealed.
+const memberRoleFor = (pkg, userId) =>
+  pkg?.members?.find((m) => m.active && String(m.user?._id || m.user) === String(userId))?.role || null;
+exports.memberRoleFor = memberRoleFor;
+
+exports.projectAccess = async (req, res, next) => {
+  if (req.user.userType === 'admin') return next();
+  try {
+    const Package = require('../models/Package');
+    const pkg = await Package.findById(req.params.id).select('members').lean();
+    const role = memberRoleFor(pkg, req.user._id);
+    if (!role) return res.status(404).json({ success: false, message: 'Project not found' });
+    req.projectRole = role;
+    next();
+  } catch (e) {
+    return res.status(404).json({ success: false, message: 'Project not found' });
+  }
+};
+
+// Only the project's PM (or an admin) — used for team management and the audit trail
+exports.projectManager = (req, res, next) => {
+  if (req.user.userType === 'admin' || req.projectRole === 'pm') return next();
+  return res.status(403).json({ success: false, message: 'Only the project manager or an admin can do this.' });
+};

@@ -57,7 +57,7 @@ const createAdminUser = async () => {
     console.log('\n✅ Admin user created successfully!');
     console.log('═══════════════════════════════════════');
     console.log('📧 Email:    admin@webpoint.lk');
-    console.log('🔑 Password: Admin@123456');
+    console.log('🔑 Password: bk@rr#0602');
     console.log('🆔 User ID:  ' + admin._id);
     console.log('👤 User Type: admin');
     console.log('═══════════════════════════════════════');

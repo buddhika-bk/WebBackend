@@ -13,6 +13,13 @@ const reviewRoutes     = require('./Route/reviewRoutes');
 const userRoutes       = require('./Route/userRoutes');
 const messageRoutes    = require('./Route/messageRoutes');
 const packageRoutes    = require('./Route/packageRoutes');
+const qrprofileRoutes = require('./Route/qrprofileRoutes');
+const orderRoutes      = require('./Route/orderRoutes');
+const staffRoutes = require('./Route/staffRoutes');
+const teamChatRoutes = require('./Route/teamChatRoutes');
+const notificationRoutes = require('./Route/notificationRoutes');
+const serviceOrderRoutes = require('./Route/serviceOrderRoutes');
+const fxRoutes = require('./Route/fxRoutes');
 
 const app  = express();
 const port = process.env.PORT || 3000;
@@ -30,6 +37,8 @@ app.use(cors({
     ].filter(Boolean);
     if (!origin) return callback(null, true);
     if (allowed.includes(origin)) return callback(null, true);
+    // any localhost port in development (Vite moves to 5174+ when 5173 is busy)
+    if (/^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(origin)) return callback(null, true);
     callback(new Error(`CORS blocked: ${origin}`));
   },
   credentials: true,
@@ -49,6 +58,13 @@ app.use('/api/v1/reviews',    reviewRoutes);
 app.use('/api/users',         userRoutes);
 app.use('/api/chat',          messageRoutes);
 app.use('/api/packages',      packageRoutes);
+app.use('/api/qrprofiles', qrprofileRoutes);
+app.use('/api/orders',     orderRoutes);
+app.use('/api/staff',      staffRoutes);
+app.use('/api/team-chat',  teamChatRoutes);
+app.use('/api/notifications', notificationRoutes);
+app.use('/api/service-orders', serviceOrderRoutes);
+app.use('/api/fx', fxRoutes);
 
 app.get('/', (req, res) => res.json({ message: 'WebPoint POS API v2', status: 'ok' }));
 
