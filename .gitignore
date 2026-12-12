@@ -1,1 +1,4 @@
 private_uploads/
+uploads/
+node_modules/
+.env
