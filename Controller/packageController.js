@@ -1,6 +1,6 @@
 const AuditLog = require('../models/AuditLog');
 const { audit } = require('../utils/audit');
-const { memberRoleFor } = require('../middleware/authMiddleware');
+const { memberRoleFor, leadsProject } = require('../middleware/authMiddleware');
 const Package   = require('../models/Package');
 const User      = require('../models/User');
 const sendEmail = require('../utils/sendEmail');
@@ -132,6 +132,7 @@ const redact = (req, pkg) => {
     o.userId = null; o.clientHidden = true;
   }
   o.myProjectRole = req.user.userType === 'admin' ? 'admin' : memberRoleFor(o, req.user._id);
+  o.canLead = leadsProject(req.user, o.myProjectRole);
   return o;
 };
 exports.redact = redact;

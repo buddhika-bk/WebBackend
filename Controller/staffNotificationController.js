@@ -11,7 +11,7 @@ const Order = require('../models/Order');
 const ServiceOrder = require('../models/ServiceOrder');
 const User = require('../models/User');
 const { TeamConversation } = require('../models/TeamChat');
-const { permissionsFor, memberRoleFor } = require('../middleware/authMiddleware');
+const { permissionsFor, memberRoleFor, leadsProject } = require('../middleware/authMiddleware');
 
 const DAYS = 60;
 const ROLE = { pm: 'project manager', developer: 'developer', supervisor: 'supervisor', designer: 'designer' };
@@ -76,11 +76,12 @@ const buildStaffFeed = async (user) => {
       const hasSup = (p.members || []).some((m) => m.active && m.role === 'supervisor');
       const who = u.author?.staffDetails?.fullName || u.author?.email || 'A team member';
       const mine = String(u.author?._id) === me;
+      const lead = role === 'pm' || role === 'admin' || (!mine && leadsProject(user, role));
       const last = (u.history || [])[u.history.length - 1];
-      if (u.status === 'submitted' && !mine && ((role === 'supervisor' && has('progress.verify')) || (!hasSup && (role === 'pm' || role === 'admin') && has('progress.approve')))) {
+      if (u.status === 'submitted' && !mine && ((role !== 'pm' && role !== 'admin' && (role === 'supervisor' || lead) && has('progress.verify')) || (!hasSup && lead && has('progress.approve')))) {
         add({ id: `pu-s-${u._id}`, type: 'progress', action: true, title: `Progress to ${hasSup ? 'check' : 'review'} · ${p.title}`, body: short(`${who}: ${u.progress}% — ${u.summary}`), at: last?.at || u.createdAt, tab: 'packages', projectId: String(p._id) });
       }
-      if (u.status === 'verified' && (role === 'pm' || role === 'admin') && has('progress.approve')) {
+      if (u.status === 'verified' && lead && has('progress.approve')) {
         add({ id: `pu-v-${u._id}`, type: 'progress', action: true, title: `Verified progress ready to approve · ${p.title}`, body: short(`${who}: ${u.progress}% — ${u.summary}`), at: last?.at || u.updatedAt, tab: 'packages', projectId: String(p._id) });
       }
       if (mine && last && String(last.by) !== me && ['verified', 'approved', 'sent_back', 'rejected'].includes(last.action)) {

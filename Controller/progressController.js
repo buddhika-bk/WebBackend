@@ -2,6 +2,7 @@ const Package = require('../models/Package');
 const User = require('../models/User');
 const ProgressUpdate = require('../models/ProgressUpdate');
 const { audit } = require('../utils/audit');
+const { leadsProject } = require('../middleware/authMiddleware');
 const { toAttachment, sendAttachment, removeFiles } = require('../utils/privateUploads');
 const sendEmail = require('../utils/sendEmail');
 const emailTmpl = require('../utils/emailTemplates');
@@ -19,14 +20,14 @@ const hasActiveSupervisor = (pkg) => pkg.members?.some((m) => m.active && m.role
 exports.list = async (req, res) => {
   const pkg = await Package.findById(req.params.id).select('members');
   const updates = await populate(ProgressUpdate.find({ project: req.params.id }).sort({ createdAt: -1 }).limit(100));
-  res.json({ success: true, updates, me: req.user._id, requiresSupervisor: hasActiveSupervisor(pkg), myProjectRole: isAdmin(req) ? 'admin' : req.projectRole });
+  res.json({ success: true, updates, me: req.user._id, requiresSupervisor: hasActiveSupervisor(pkg), myProjectRole: isAdmin(req) ? 'admin' : req.projectRole, canLead: leadsProject(req.user, req.projectRole) });
 };
 
 // POST /api/packages/admin/:id/progress-updates  (multipart: summary, progress, previous?, files[])
 exports.submit = async (req, res) => {
   const files = req.files || [];
   const cleanup = () => removeFiles(files.map(toAttachment('progress')));
-  if (!isAdmin(req) && !['developer', 'designer', 'pm'].includes(req.projectRole)) {
+  if (!isAdmin(req) && !['developer', 'designer', 'pm'].includes(req.projectRole) && !leadsProject(req.user, req.projectRole)) {
     cleanup(); return fail(res, 403, 'Only developers and designers on this project can submit progress.');
   }
   const summary = String(req.body.summary || '').trim();
@@ -61,8 +62,10 @@ exports.review = async (req, res) => {
   const pkg = await Package.findById(req.params.id);
   const role = isAdmin(req) ? 'admin' : req.projectRole;
   const perms = req.permissions || [];
-  const isPm = role === 'admin' || (role === 'pm' && perms.includes('progress.approve'));
-  const isSupervisor = role === 'supervisor' && perms.includes('progress.verify');
+  // Outside the PM and supervisor seats, a role that was given verify/approve can use it, but not on its own work
+  const extra = leadsProject(req.user, req.projectRole) && String(upd.author) !== String(req.user._id);
+  const isPm = role === 'admin' || ((role === 'pm' || extra) && perms.includes('progress.approve'));
+  const isSupervisor = (role === 'supervisor' || (extra && role !== 'pm' && role !== 'admin')) && perms.includes('progress.verify');
   const needsComment = ['send_back', 'reject'].includes(action);
   if (needsComment && !comment) return fail(res, 400, 'Add a comment so the author knows what to change.');
   const from = upd.status;

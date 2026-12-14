@@ -119,7 +119,7 @@ const permissionsFor = async (user) => {
   const hit = roleCache.get(user.staffRole);
   if (hit && Date.now() - hit.at < ROLE_TTL) return hit.perms;
   const role = await StaffRole.findOne({ key: user.staffRole }).lean();
-  const perms = role ? require('../utils/permissions').allowedFor(role.key, role.permissions) : [];
+  const perms = role ? [...role.permissions] : [];
   roleCache.set(user.staffRole, { perms, at: Date.now() });
   return perms;
 };
@@ -159,8 +159,16 @@ exports.projectAccess = async (req, res, next) => {
   }
 };
 
-// Only the project's PM (or an admin) — used for team management and the audit trail
+// May this team member use their role's project permissions on this project?
+// Project Managers only lead the projects where they are the PM. Any other role that an admin has
+// given a permission can use it on every project the person is assigned to.
+// Always check the permission itself as well: this only answers "on this project?".
+const leadsProject = (user, projectRole) => user.userType === 'admin' || projectRole === 'pm'
+  || (!!projectRole && user.staffRole !== require('../utils/permissions').PM_ROLE);
+exports.leadsProject = leadsProject;
+
+// Use after can(...) and projectAccess
 exports.projectManager = (req, res, next) => {
-  if (req.user.userType === 'admin' || req.projectRole === 'pm') return next();
+  if (leadsProject(req.user, req.projectRole)) return next();
   return res.status(403).json({ success: false, message: 'Only the project manager or an admin can do this.' });
 };

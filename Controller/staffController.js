@@ -1,18 +1,20 @@
 const User = require('../models/User');
 const StaffRole = require('../models/StaffRole');
-const { PERMISSIONS, clean, FIXED_KEYS, FIXED_ROLE } = require('../utils/permissions');
+const { PERMISSIONS, clean } = require('../utils/permissions');
 const { audit } = require('../utils/audit');
 const { permissionsFor, clearRoleCache } = require('../middleware/authMiddleware');
 
 const slug = (s) => String(s || '').toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40);
 const fail = (res, code, message) => res.status(code).json({ success: false, message });
-// Confidential/approval permissions may only be given to the Project Manager role
-const fixedViolation = (roleKey, permissions) => {
-  if (roleKey === FIXED_ROLE) return null;
-  const bad = (permissions || []).filter((p) => FIXED_KEYS.includes(p));
-  if (!bad.length) return null;
-  const labels = PERMISSIONS.filter((p) => bad.includes(p.key)).map((p) => p.label);
-  return `These permissions are reserved for admins and Project Managers: ${labels.join('; ')}.`;
+const COLOR = /^#[0-9a-f]{6}$/i;
+// Two roles with the same name (or one called "Admin") would be impossible to tell apart
+const nameProblem = async (name, exceptKey) => {
+  const n = String(name || '').trim();
+  if (!slug(n)) return 'Please give the role a name.';
+  if (n.length > 40) return 'The role name can be up to 40 characters.';
+  if (['admin', 'administrator'].includes(slug(n))) return '“Admin” is reserved. Choose another role name.';
+  const others = await StaffRole.find({ key: { $ne: exceptKey || '' } }).select('key name').lean();
+  return others.some((r) => r.key === slug(n) || slug(r.name) === slug(n)) ? 'A role with this name already exists.' : null;
 };
 const publicStaff = (u) => ({
   _id: u._id, email: u.email, userType: u.userType, staffRole: u.staffRole, staffDetails: u.staffDetails || {},
@@ -48,12 +50,12 @@ exports.listRoles = async (req, res) => {
 
 exports.createRole = async (req, res) => {
   const { name, description, color, permissions } = req.body;
+  const problem = await nameProblem(name);
+  if (problem) return fail(res, 400, problem);
   const key = slug(name);
-  if (!key) return fail(res, 400, 'Please give the role a name.');
-  if (await StaffRole.exists({ key })) return fail(res, 400, 'A role with this name already exists.');
-  const bad = fixedViolation(key, permissions);
-  if (bad) return fail(res, 400, bad);
-  const role = await StaffRole.create({ key, name: String(name).trim(), description, color, permissions: clean(permissions) });
+  const role = await StaffRole.create({ key, name: String(name).trim(), description: String(description || '').trim().slice(0, 200),
+    color: COLOR.test(color) ? color : undefined, permissions: clean(permissions) });
+  clearRoleCache();
   await audit(req, { entity: { type: 'role', id: key }, action: 'role.created', meta: { name: role.name, permissions: role.permissions } });
   res.status(201).json({ success: true, role });
 };
@@ -62,15 +64,15 @@ exports.updateRole = async (req, res) => {
   const role = await StaffRole.findOne({ key: req.params.key });
   if (!role) return fail(res, 404, 'Role not found.');
   const { name, description, color, permissions } = req.body;
-  if (name !== undefined && String(name).trim()) role.name = String(name).trim();
-  if (description !== undefined) role.description = description;
-  if (color !== undefined) role.color = color;
-  const before = [...role.permissions];
-  if (permissions !== undefined) {
-    const bad = fixedViolation(role.key, permissions);
-    if (bad) return fail(res, 400, bad);
-    role.permissions = clean(permissions);
+  if (name !== undefined && String(name).trim() !== role.name) {
+    const problem = await nameProblem(name, role.key);
+    if (problem) return fail(res, 400, problem);
+    role.name = String(name).trim();
   }
+  if (description !== undefined) role.description = String(description || '').trim().slice(0, 200);
+  if (COLOR.test(color)) role.color = color;
+  const before = [...role.permissions];
+  if (permissions !== undefined) role.permissions = clean(permissions);
   await role.save();
   clearRoleCache();
   await audit(req, { entity: { type: 'role', id: role.key }, action: 'role.updated',
