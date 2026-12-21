@@ -32,6 +32,24 @@ const userSchema = new mongoose.Schema({
     fullName: { type: String, trim: true },
     phone: { type: String, trim: true },
     jobTitle: { type: String, trim: true },
+    // Filled in by the team member on their own profile
+    whatsapp: { type: String, trim: true },
+    bio: { type: String, trim: true, maxlength: 500 },
+    skills: [{ type: String, trim: true, maxlength: 40 }],
+    dateOfBirth: { type: Date },
+    joinedOn: { type: Date },
+    address: { type: String, trim: true, maxlength: 200 },
+    city: { type: String, trim: true, maxlength: 60 },
+    emergencyContact: {
+      name: { type: String, trim: true, maxlength: 80 },
+      phone: { type: String, trim: true, maxlength: 30 },
+      relation: { type: String, trim: true, maxlength: 40 },
+    },
+    links: {
+      linkedin: { type: String, trim: true, maxlength: 200 },
+      github: { type: String, trim: true, maxlength: 200 },
+      portfolio: { type: String, trim: true, maxlength: 200 },
+    },
   },
   lastLogin: {
     type: Date

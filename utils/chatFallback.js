@@ -169,8 +169,7 @@ function fallbackReply(messages) {
   const users = messages.filter((m) => m.role === 'user');
   const text = users[users.length - 1]?.content || '';
   // Short answers like "2 branches" keep the language of the conversation
-  const lang = language(text) === 'en' && users.length > 1 && (text.split(/\s+/).length <= 6 || /\d/.test(text))
-    ? language(users.map((u) => u.content).join(' ')) : language(text);
+  const lang = 'en'; // the assistant chats in English only (it still understands Sinhala/Singlish keywords)
   let found = detect(text);
 
   // Sales consultant: ask about the business, then recommend one best-fit plan

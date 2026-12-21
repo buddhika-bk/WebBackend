@@ -25,6 +25,7 @@ const person = (u, roles = {}) => u && ({
   role: u.userType === 'admin' ? 'Admin' : roles[u.staffRole]?.name || u.staffRole || 'Staff',
   roleColor: u.userType === 'admin' ? '#ff375f' : roles[u.staffRole]?.color || '#5e5ce6',
   jobTitle: u.staffDetails?.jobTitle || '',
+  avatar: u.profile?.avatar,
 });
 const roleMap = async () => Object.fromEntries((await StaffRole.find().select('key name color').lean()).map((r) => [r.key, r]));
 
@@ -122,21 +123,21 @@ exports.team = async (req, res) => {
   if (!(await canViewAll(req.user))) return fail(res, 403, 'Your role does not have access to the team diary.');
   const roles = await roleMap();
   const team = await User.find({ userType: { $in: ['admin', 'staff'] }, isActive: true })
-    .select('email userType staffRole staffDetails').sort({ userType: 1, 'staffDetails.fullName': 1 }).lean();
+    .select('email userType staffRole staffDetails profile.avatar').sort({ userType: 1, 'staffDetails.fullName': 1 }).lean();
 
   if (req.query.user) {
     const u = team.find((t) => String(t._id) === String(req.query.user))
-      || await User.findOne({ _id: req.query.user, userType: { $in: ['admin', 'staff'] } }).select('email userType staffRole staffDetails').lean().catch(() => null);
+      || await User.findOne({ _id: req.query.user, userType: { $in: ['admin', 'staff'] } }).select('email userType staffRole staffDetails profile.avatar').lean().catch(() => null);
     if (!u) return fail(res, 404, 'Team member not found');
     const to = DAY.test(req.query.to) ? req.query.to : today();
     let from = DAY.test(req.query.from) ? req.query.from : addDays(to, -30);
     if (from < addDays(to, -92)) from = addDays(to, -92);
-    const entries = await DiaryEntry.find({ user: u._id, date: { $gte: from, $lte: to } }).sort({ date: -1 }).populate('user', 'email userType staffRole staffDetails');
+    const entries = await DiaryEntry.find({ user: u._id, date: { $gte: from, $lte: to } }).sort({ date: -1 }).populate('user', 'email userType staffRole staffDetails profile.avatar');
     return res.json({ success: true, today: today(), person: person(u, roles), from, to, entries: entries.map((e) => shape(e, roles)) });
   }
 
   const date = DAY.test(req.query.date) ? req.query.date : today();
-  const entries = await DiaryEntry.find({ date }).populate('user', 'email userType staffRole staffDetails').sort({ updatedAt: -1 });
+  const entries = await DiaryEntry.find({ date }).populate('user', 'email userType staffRole staffDetails profile.avatar').sort({ updatedAt: -1 });
   const wrote = new Set(entries.map((e) => String(e.user?._id)));
   const list = entries.filter((e) => e.user).map((e) => shape(e, roles));
   res.json({

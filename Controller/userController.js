@@ -218,6 +218,54 @@ exports.getMe = async (req, res) => {
   }
 };
 
+// Accept only known team-profile fields, trimmed and size-checked
+const PHONE = /^[+\d][\d\s-]{6,19}$/;
+const URLISH = /^https?:\/\/[^\s]+$/i;
+function cleanStaffDetails(b, isAdmin) {
+  const str = (v, max) => String(v ?? '').trim().slice(0, max);
+  const out = {};
+  if (b.fullName !== undefined) {
+    out.fullName = str(b.fullName, 80);
+    if (out.fullName.length < 2) return { error: 'Please enter your full name.' };
+  }
+  for (const k of ['phone', 'whatsapp']) {
+    if (b[k] === undefined) continue;
+    out[k] = str(b[k], 20);
+    if (out[k] && !PHONE.test(out[k])) return { error: `Please enter a valid ${k === 'phone' ? 'phone' : 'WhatsApp'} number.` };
+  }
+  if (isAdmin && b.jobTitle !== undefined) out.jobTitle = str(b.jobTitle, 60);
+  if (b.bio !== undefined) out.bio = str(b.bio, 500);
+  if (b.address !== undefined) out.address = str(b.address, 200);
+  if (b.city !== undefined) out.city = str(b.city, 60);
+  if (b.skills !== undefined) {
+    const list = Array.isArray(b.skills) ? b.skills : String(b.skills).split(',');
+    out.skills = [...new Set(list.map((s) => str(s, 40)).filter(Boolean))].slice(0, 15);
+  }
+  for (const k of ['dateOfBirth', 'joinedOn']) {
+    if (b[k] === undefined) continue;
+    if (!b[k]) { out[k] = undefined; continue; }
+    const d = new Date(b[k]);
+    if (isNaN(d) || d > new Date() || d < new Date('1930-01-01')) return { error: 'Please enter a valid date.' };
+    out[k] = d;
+  }
+  if (b.emergencyContact !== undefined) {
+    const e = b.emergencyContact || {};
+    out.emergencyContact = { name: str(e.name, 80), phone: str(e.phone, 30), relation: str(e.relation, 40) };
+    if (out.emergencyContact.phone && !PHONE.test(out.emergencyContact.phone)) return { error: 'Please enter a valid emergency contact number.' };
+  }
+  if (b.links !== undefined) {
+    const l = b.links || {};
+    out.links = {};
+    for (const k of ['linkedin', 'github', 'portfolio']) {
+      let v = str(l[k], 200);
+      if (v && !/^https?:\/\//i.test(v)) v = `https://${v}`;
+      if (v && !URLISH.test(v)) return { error: 'Please enter valid links (e.g. https://linkedin.com/in/you).' };
+      out.links[k] = v;
+    }
+  }
+  return { data: out };
+}
+
 // @desc    Update user profile
 // @route   PUT /api/users/profile
 // @access  Private
@@ -231,6 +279,14 @@ exports.updateProfile = async (req, res) => {
 
     if (req.body.businessDetails && user.userType === 'business') {
       Object.assign(user.businessDetails, req.body.businessDetails);
+    }
+
+    // Admins and staff edit their own team profile (job title: admins only — staff titles are set in Staff & Roles)
+    if (req.body.staffDetails && ['admin', 'staff'].includes(user.userType)) {
+      const r = cleanStaffDetails(req.body.staffDetails, user.userType === 'admin');
+      if (r.error) return res.status(400).json({ success: false, message: r.error });
+      const cur = user.staffDetails?.toObject ? user.staffDetails.toObject() : (user.staffDetails || {});
+      user.staffDetails = { ...cur, ...r.data };
     }
 
     if (req.body.profile) {

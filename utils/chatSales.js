@@ -249,6 +249,13 @@ function mentionedPlan(text, key) {
 }
 const PLAN_Q = /(suit|enough|okay|ok for|good for|right for|fit|hari(yanna|yanne|yida|da)|hariyanawa|athi(da|ne)|ethi(da|ne)|madi(da|we)|galapen|ganna puluwan|gannada|madida|හරියනවද|හරියන්නේ|ඇතිද|ගැලපෙනවද|මදිද|\?)/i;
 
+// What a plan usually suits, and the question that decides it (used when the visitor hasn't said yet)
+const NEEDS_Q = {
+  'mint-pos': ['a single shop that mainly needs billing and stock', 'how many branches do you have, and do you need invoices & accounting too?'],
+  'restomaster': ['a single restaurant or café', 'how many branches do you have, and do you need kitchen display, tables and delivery orders?'],
+  'salonflow': ['a single salon with a small team', 'how many branches and staff do you have?'],
+};
+
 function planAnswer(lang, key, asked, best, d) {
   const plans = plansOf(key);
   const ia = plans.findIndex((p) => p.name === asked);
@@ -262,6 +269,11 @@ function planAnswer(lang, key, asked, best, d) {
     ? L(lang, ` Try it **free for ${TRIAL_DAYS} days** — [start your free trial](/order?product=${key}).`, ` **දින ${TRIAL_DAYS}ක් නොමිලේ** try කරන්න — [free trial එක පටන් ගන්න](/order?product=${key}).`, ` **Dawas ${TRIAL_DAYS}k free** try karanna — [free trial eka start karanna](/order?product=${key}).`)
     : L(lang, ' Order it on [Services](/service).', ' [Services](/service) පිටුවෙන් ඕඩර් කරන්න.', ' [Services](/service) eken order karanna.');
   const close = L(lang, ' Shall I help you get started?', ' පටන් ගන්න උදව් කරන්නද?', ' Patan ganna udaw karannada?');
+  // Nothing known about their business yet: answer honestly, then ask what decides it
+  const known = Object.entries(d || {}).some(([k, v]) => k !== 'described' && v !== undefined && v !== false);
+  if (!known && NEEDS_Q[key]) {
+    return `${A} gives you ${featA}. It's usually enough for ${NEEDS_Q[key][0]}. To be sure it fits you: ${NEEDS_Q[key][1]}`;
+  }
   if (ia === ib) {
     const next = plans[ia + 1];
     const up = next ? L(lang,

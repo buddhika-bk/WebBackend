@@ -3,11 +3,11 @@ const { TeamConversation, TeamMessage } = require('../models/TeamChat');
 const { toAttachment, sendAttachment, removeFiles } = require('../utils/privateUploads');
 
 const fail = (res, code, message) => res.status(code).json({ success: false, message });
-const PERSON = 'email userType staffRole staffDetails isActive';
+const PERSON = 'email userType staffRole staffDetails isActive profile.avatar';
 const personOut = (u) => u && ({
   _id: u._id, email: u.email, type: u.userType, role: u.staffRole,
   name: u.staffDetails?.fullName || (u.userType === 'admin' ? `${u.email.split('@')[0]} (Admin)` : u.email),
-  jobTitle: u.staffDetails?.jobTitle, active: u.isActive !== false,
+  jobTitle: u.staffDetails?.jobTitle, avatar: u.profile?.avatar, active: u.isActive !== false,
 });
 const teamUser = (id) => User.findOne({ _id: id, userType: { $in: ['admin', 'staff'] }, isActive: true });
 

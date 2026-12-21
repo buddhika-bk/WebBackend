@@ -17,7 +17,7 @@ const nameProblem = async (name, exceptKey) => {
   return others.some((r) => r.key === slug(n) || slug(r.name) === slug(n)) ? 'A role with this name already exists.' : null;
 };
 const publicStaff = (u) => ({
-  _id: u._id, email: u.email, userType: u.userType, staffRole: u.staffRole, staffDetails: u.staffDetails || {},
+  _id: u._id, email: u.email, userType: u.userType, staffRole: u.staffRole, staffDetails: u.staffDetails || {}, avatar: u.profile?.avatar,
   isActive: u.isActive, lastLogin: u.lastLogin, createdAt: u.createdAt,
 });
 
@@ -125,6 +125,7 @@ exports.updateStaff = async (req, res) => {
     user.staffRole = role;
   }
   user.staffDetails = {
+    ...(user.staffDetails?.toObject ? user.staffDetails.toObject() : user.staffDetails || {}), // keep what they filled in on their own profile
     fullName: fullName ?? user.staffDetails?.fullName,
     phone: phone ?? user.staffDetails?.phone,
     jobTitle: jobTitle ?? user.staffDetails?.jobTitle,
