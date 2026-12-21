@@ -22,6 +22,7 @@ const PERMISSIONS = [
   { key: 'agreements.manage', group: 'Agreements', label: 'Upload agreements for customers to sign', sensitive: true },
   { key: 'messages.view',   group: 'Customer messages', label: 'Read customer conversations', sensitive: true },
   { key: 'messages.reply',  group: 'Customer messages', label: 'Reply to customers', sensitive: true },
+  { key: 'diary.viewAll',   group: 'Daily diary', label: "See every staff member's daily diary (everyone can write their own)", sensitive: true },
 ];
 const KEYS = PERMISSIONS.map((p) => p.key);
 
@@ -42,6 +43,11 @@ const DEFAULT_ROLES = [
     description: 'Owns customer projects end to end: clients, orders, progress approval, invoices and agreements.',
     permissions: ['overview.view', 'orders.view', 'orders.manage', 'users.view', 'packages.view', 'projects.client', 'packages.manage', 'members.manage',
       'progress.submit', 'progress.verify', 'progress.approve', 'invoices.view', 'invoices.manage', 'agreements.view', 'agreements.manage', 'messages.view', 'messages.reply'],
+  },
+  {
+    key: 'general-manager', name: 'General Manager', color: '#ff375f',
+    description: "Oversees the team: reads everyone's daily diary and writes their own.",
+    permissions: ['diary.viewAll'],
   },
   {
     key: 'supervisor', name: 'Supervisor', color: '#ff9f0a',

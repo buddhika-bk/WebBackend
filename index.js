@@ -20,6 +20,8 @@ const teamChatRoutes = require('./Route/teamChatRoutes');
 const notificationRoutes = require('./Route/notificationRoutes');
 const serviceOrderRoutes = require('./Route/serviceOrderRoutes');
 const fxRoutes = require('./Route/fxRoutes');
+const assistantRoutes = require('./Route/assistantRoutes');
+const diaryRoutes = require('./Route/diaryRoutes');
 
 const app  = express();
 const port = process.env.PORT || 3000;
@@ -65,6 +67,8 @@ app.use('/api/team-chat',  teamChatRoutes);
 app.use('/api/notifications', notificationRoutes);
 app.use('/api/service-orders', serviceOrderRoutes);
 app.use('/api/fx', fxRoutes);
+app.use('/api/assistant', assistantRoutes);
+app.use('/api/diary', diaryRoutes);
 
 app.get('/', (req, res) => res.json({ message: 'WebPoint POS API v2', status: 'ok' }));
 
