@@ -11,9 +11,9 @@ const catalog = [
     path: '/mint-pos',
     accent: '#22c55e',
     plans: [
-      { name: 'Starter', monthly: 2499, annual: null, summary: 'Finance summary and customer credit balances' },
-      { name: 'Growth', monthly: 5999, annual: null, summary: 'Accounting, invoices and quotations', featured: true },
-      { name: 'Enterprise', monthly: 12999, annual: null, summary: 'Advanced tax and finance reports, loyalty' },
+      { name: 'Starter', monthly: 2499, annual: null, summary: 'Selling, stock, customer credit and finance summary · 1 store' },
+      { name: 'Growth', monthly: 5999, annual: null, summary: 'Accounting, invoices and quotations · 5 stores', featured: true },
+      { name: 'Enterprise', monthly: 12999, annual: null, summary: 'Loyalty, detailed cash flow and sales tax · 25 stores' },
     ],
   },
   {
@@ -23,7 +23,7 @@ const catalog = [
     path: '/restomaster',
     accent: '#ddb34a',
     plans: [
-      { name: 'Starter', monthly: 4999, annual: 49998, summary: 'POS, KOT printing and kitchen display · 1 outlet' },
+      { name: 'Starter', monthly: 4999, annual: 49998, summary: 'Table bills, KOT printing and kitchen display · 1 outlet' },
       { name: 'Growth', monthly: 9999, annual: 99999, summary: 'Recipes, food cost, purchasing and accounting · 5 outlets', featured: true },
       { name: 'Enterprise', monthly: 14999, annual: 149999, summary: 'HR & payroll, advanced finance, loyalty · 25 outlets' },
     ],
@@ -44,17 +44,17 @@ const catalog = [
     key: 'webpoint-one',
     name: 'Webpoint One',
     tagline: 'ERP business suite',
-    path: '/service#webpoint-systems',
+    path: '/webpoint-one',
     accent: '#6366f1',
-    plans: [{ name: 'Standard', monthly: 10999, annual: null, summary: 'Starting price · 12 business apps, multi-branch', featured: true }],
+    plans: [{ name: 'Standard', monthly: 10999, annual: null, summary: 'Starting price · up to 27 connected apps, multi-branch', featured: true }],
   },
   {
     key: 'webpoint-lms',
-    name: 'Webpoint LMS',
-    tagline: 'Learning management',
-    path: '/service#webpoint-systems',
-    accent: '#eab308',
-    plans: [{ name: 'Standard', monthly: 8999, annual: null, summary: 'Starting price · lessons, practice and progress', featured: true }],
+    name: 'LMS System',
+    tagline: 'Schools & classes',
+    path: '/webpoint-lms',
+    accent: '#2bc48a',
+    plans: [{ name: 'Standard', monthly: 8999, annual: null, summary: 'Starting price · lessons, tests, attendance and progress', featured: true }],
   },
 ];
 

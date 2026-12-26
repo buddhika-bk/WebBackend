@@ -97,8 +97,8 @@ const NEEDS = {
     hook: (l) => L(l, `**Mint POS** starts at **LKR ${fromProd('mint-pos')}/month**`, `**Mint POS** මාසයට **LKR ${fromProd('mint-pos')}** සිට`, `**Mint POS** masakata **LKR ${fromProd('mint-pos')}** idan`),
     ask: (l) => L(l, 'How many branches do you have, and do you need invoices & accounting too, or just billing and stock?', 'ශාඛා කීයක් තියෙනවද? Billing සහ stock විතරද, නැත්නම් invoices සහ accounting එකත් ඕනද?', 'Branches kiyak thiyenawada? Billing saha stock witharada, nathnam invoices saha accounting ekath onada?'),
     pick: (d) => {
-      if (d.advanced || d.branches > 1) return ['mint-pos', 'Enterprise'];
-      if (d.accounting) return ['mint-pos', 'Growth'];
+      if (d.advanced || d.branches > 5 || d.staff > 25) return ['mint-pos', 'Enterprise'];
+      if (d.accounting || d.branches > 1 || d.staff > 5) return ['mint-pos', 'Growth'];
       if (d.no || d.basic || d.stock || d.branches === 1) return ['mint-pos', 'Starter'];
       return ['mint-pos', 'Growth'];
     },
@@ -151,9 +151,9 @@ function why(lang, key, plan, d) {
     'restomaster:Starter': L(lang, 'fast billing, KOT printing and kitchen display for 1 outlet', 'outlet 1කට fast billing, KOT print සහ kitchen display', 'outlet 1kata fast billing, KOT print, kitchen display'),
     'restomaster:Growth': L(lang, 'recipes with automatic stock deduction, food cost and full accounting — up to 5 outlets', 'recipes, automatic stock අඩු වීම, food cost සහ accounting — outlets 5 දක්වා', 'recipes, automatic stock deduction, food cost, accounting — outlets 5 wenakan'),
     'restomaster:Enterprise': L(lang, 'HR & payroll with EPF/ETF, advanced finance and loyalty — up to 25 outlets', 'HR & payroll (EPF/ETF), advanced finance සහ loyalty — outlets 25 දක්වා', 'HR & payroll (EPF/ETF), advanced finance, loyalty — outlets 25 wenakan'),
-    'mint-pos:Starter': L(lang, 'quick billing, stock, customer credit and a finance summary', 'ඉක්මන් billing, stock, customer credit සහ finance summary', 'ikman billing, stock, customer credit, finance summary'),
-    'mint-pos:Growth': L(lang, 'billing and stock plus accounting, invoices and quotations', 'billing, stock එක්ක accounting, invoices සහ quotations', 'billing, stock ekka accounting, invoices, quotations'),
-    'mint-pos:Enterprise': L(lang, 'advanced tax & finance reports and customer loyalty', 'advanced tax & finance reports සහ customer loyalty', 'advanced tax & finance reports, customer loyalty'),
+    'mint-pos:Starter': L(lang, 'quick billing, stock, customer credit and a finance summary for 1 store and up to 5 team members', 'ඉක්මන් billing, stock, customer credit සහ finance summary', 'ikman billing, stock, customer credit, finance summary'),
+    'mint-pos:Growth': L(lang, 'billing and stock plus full accounting, invoices and quotations for up to 5 stores and 25 team members', 'billing, stock එක්ක accounting, invoices සහ quotations', 'billing, stock ekka accounting, invoices, quotations'),
+    'mint-pos:Enterprise': L(lang, 'loyalty points, detailed cash flow and sales tax for up to 25 stores and 100 team members', 'advanced tax & finance reports සහ customer loyalty', 'advanced tax & finance reports, customer loyalty'),
     'website:Starter': d.withSystem
       ? L(lang, '5 pages, mobile-friendly, SEO and a FREE .lk domain — bookings come from your system\'s online booking link', 'පිටු 5, mobile-friendly, SEO සහ නොමිලේ .lk domain — bookings system එකේ online booking link එකෙන්', 'pages 5, mobile-friendly, SEO, FREE .lk domain — bookings system eke online booking link eken')
       : L(lang, '5 pages, mobile-friendly, SEO and a FREE .lk domain, ready in as little as 48 hours', 'පිටු 5, mobile-friendly, SEO සහ නොමිලේ .lk domain — පැය 48න් ලබාදිය හැක', 'pages 5, mobile-friendly, SEO, FREE .lk domain — paya 48n denna puluwan'),
@@ -165,13 +165,13 @@ function why(lang, key, plan, d) {
     'design:Professional': L(lang, 'multiple designs with 3D elements, print-ready, 5 revisions', 'designs කිහිපයක්, 3D elements, print-ready, revisions 5', 'designs kihipayak, 3D elements, print-ready, revisions 5'),
     'design:Enterprise': L(lang, 'a full campaign with 3D design, brand guidelines and unlimited revisions', '3D design, brand guidelines සහ unlimited revisions සමඟ full campaign එකක්', '3D design, brand guidelines, unlimited revisions ekka full campaign ekak'),
     'software:Professional': L(lang, 'multiple modules, custom features and 1 year support — the team confirms the final quote after a quick chat', 'modules කිහිපයක්, custom features සහ අවුරුද්දක support — අවසාන මිල කණ්ඩායම තහවුරු කරනවා', 'modules kihipayak, custom features, awuruddak support — final price eka team eka confirm karanawa'),
-    'webpoint-one:Standard': L(lang, '12 connected apps (POS, stock, manufacturing, HR & payroll, finance, CRM) for every branch', 'branches සියල්ලටම apps 12ක් (POS, stock, manufacturing, HR & payroll, finance, CRM)', 'branches okkotama apps 12k (POS, stock, manufacturing, HR & payroll, finance, CRM)'),
-    'webpoint-lms:Standard': L(lang, 'lessons, practice questions, assignments and progress tracking', 'පාඩම්, ප්‍රශ්න, assignments සහ progress tracking', 'lessons, practice questions, assignments, progress tracking'),
+    'webpoint-one:Standard': L(lang, '27 connected apps (POS, stock, manufacturing, HR & payroll, finance, CRM) for every branch', 'branches සියල්ලටම apps 27ක් (POS, stock, manufacturing, HR & payroll, finance, CRM)', 'branches okkotama apps 27k (POS, stock, manufacturing, HR & payroll, finance, CRM)'),
+    'webpoint-lms:Standard': L(lang, 'lessons, tests that mark themselves, attendance, progress and parent access', 'පාඩම්, ඉබේම ලකුණු දෙන tests, පැමිණීම, progress සහ දෙමාපිය පිවිසුම', 'lessons, auto mark wena tests, attendance, progress, parent access'),
   };
   return `${B[`${key}:${plan}`] || ''}${isSystem(key) ? forFit : ''}`;
 }
 
-const NAME = { salonflow: 'SalonFlow', restomaster: 'RestoMaster', 'mint-pos': 'Mint POS', 'webpoint-one': 'Webpoint One', 'webpoint-lms': 'Webpoint LMS', website: 'Website', mobile: 'Mobile App', design: 'Design', software: 'Custom Software' };
+const NAME = { salonflow: 'SalonFlow', restomaster: 'RestoMaster', 'mint-pos': 'Mint POS', 'webpoint-one': 'Webpoint One', 'webpoint-lms': 'LMS System', website: 'Website', mobile: 'Mobile App', design: 'Design', software: 'Custom Software' };
 const isSystem = (key) => catalog.some((p) => p.key === key);
 
 function priceOf(lang, key, plan) {

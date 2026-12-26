@@ -63,9 +63,9 @@ const T = {
     sl: 'Welcome! 😊 Thawa mokak hari danaganna onada?',
   },
   services: {
-    en: `We offer:\n- **Website Development** (from **LKR ${fmt(svc('website').plans.Starter.amount)}**, 48-hour delivery available)\n- **Concept Flyers & 3D Design** (from **USD 20**)\n- **Custom Software** (from **USD 450**)\n- **Mobile Apps** (from **USD 600**)\n- Ready-made systems: **Mint POS, RestoMaster, SalonFlow, Webpoint One ERP, Webpoint LMS** with a ${TRIAL_DAYS}-day free trial\n\nSee [Services](/service) and [Systems](/systems).`,
-    si: `අපේ සේවා:\n- **වෙබ් අඩවි නිර්මාණය** (**LKR ${fmt(svc('website').plans.Starter.amount)}** සිට, පැය 48න් ලබාදීමත් පුළුවන්)\n- **Flyers සහ 3D Design** (**USD 20** සිට)\n- **Custom Software** (**USD 450** සිට)\n- **Mobile Apps** (**USD 600** සිට)\n- සූදානම් පද්ධති: **Mint POS, RestoMaster, SalonFlow, Webpoint One ERP, Webpoint LMS** — දින ${TRIAL_DAYS}ක නොමිලේ trial එකක් සමඟ\n\nබලන්න: [Services](/service), [Systems](/systems).`,
-    sl: `Ape services:\n- **Website Development** (**LKR ${fmt(svc('website').plans.Starter.amount)}** idan, paya 48n denna puluwan)\n- **Flyers & 3D Design** (**USD 20** idan)\n- **Custom Software** (**USD 450** idan)\n- **Mobile Apps** (**USD 600** idan)\n- Ready systems: **Mint POS, RestoMaster, SalonFlow, Webpoint One ERP, Webpoint LMS** — dawas ${TRIAL_DAYS}ka free trial ekak ekka\n\nBalanna: [Services](/service), [Systems](/systems).`,
+    en: `We offer:\n- **Website Development** (from **LKR ${fmt(svc('website').plans.Starter.amount)}**, 48-hour delivery available)\n- **Concept Flyers & 3D Design** (from **USD 20**)\n- **Custom Software** (from **USD 450**)\n- **Mobile Apps** (from **USD 600**)\n- Ready-made systems: **Mint POS, RestoMaster, SalonFlow, Webpoint One ERP, LMS System** with a ${TRIAL_DAYS}-day free trial\n\nSee [Services](/service) and [Systems](/systems).`,
+    si: `අපේ සේවා:\n- **වෙබ් අඩවි නිර්මාණය** (**LKR ${fmt(svc('website').plans.Starter.amount)}** සිට, පැය 48න් ලබාදීමත් පුළුවන්)\n- **Flyers සහ 3D Design** (**USD 20** සිට)\n- **Custom Software** (**USD 450** සිට)\n- **Mobile Apps** (**USD 600** සිට)\n- සූදානම් පද්ධති: **Mint POS, RestoMaster, SalonFlow, Webpoint One ERP, LMS System** — දින ${TRIAL_DAYS}ක නොමිලේ trial එකක් සමඟ\n\nබලන්න: [Services](/service), [Systems](/systems).`,
+    sl: `Ape services:\n- **Website Development** (**LKR ${fmt(svc('website').plans.Starter.amount)}** idan, paya 48n denna puluwan)\n- **Flyers & 3D Design** (**USD 20** idan)\n- **Custom Software** (**USD 450** idan)\n- **Mobile Apps** (**USD 600** idan)\n- Ready systems: **Mint POS, RestoMaster, SalonFlow, Webpoint One ERP, LMS System** — dawas ${TRIAL_DAYS}ka free trial ekak ekka\n\nBalanna: [Services](/service), [Systems](/systems).`,
   },
   website: {
     en: `**Website Development** plans (one-time):\n${planLines('website')}\n\nIncludes responsive design, SEO and a FREE .lk domain. 48-hour delivery is available. Order from [Services](/service).`,
@@ -88,12 +88,12 @@ const T = {
     sl: `**Mobile App** packages:\n${planLines('mobile')}\n\niOS, Android dekatama, store ekata publish karala denawa. [Services](/service) balanna.`,
   },
   mint: {
-    en: `**Mint POS** — retail & business POS:\n${prodLines('mint-pos')}\n\n${TRIAL_DAYS}-day free trial. See [Mint POS](/mint-pos) or [start a trial](/order?product=mint-pos).`,
+    en: `**Mint POS** — retail & business POS:\n${prodLines('mint-pos')}\n\nEvery plan has selling, stock, customers, reports and an Android register that works offline. ${TRIAL_DAYS}-day free trial with every feature. See [Mint POS](/mint-pos) or [start a trial](/order?product=mint-pos).`,
     si: `**Mint POS** — කඩ සහ ව්‍යාපාර සඳහා POS:\n${prodLines('mint-pos')}\n\nදින ${TRIAL_DAYS}ක නොමිලේ trial එකක් තියෙනවා. [Mint POS](/mint-pos) බලන්න, නැත්නම් [trial එක පටන් ගන්න](/order?product=mint-pos).`,
     sl: `**Mint POS** — shop/business POS:\n${prodLines('mint-pos')}\n\nDawas ${TRIAL_DAYS}ka free trial ekak thiyenawa. [Mint POS](/mint-pos) balanna, nathnam [trial eka start karanna](/order?product=mint-pos).`,
   },
   resto: {
-    en: `**RestoMaster** — restaurant management:\n${prodLines('restomaster')}\n\nBilling, KOT printing, kitchen display, recipes and food cost. ${TRIAL_DAYS}-day free trial: [RestoMaster](/restomaster).`,
+    en: `**RestoMaster** — restaurant management:\n${prodLines('restomaster')}\n\nOne open bill for each table, KOT printing, kitchen screen, recipes and food cost. ${TRIAL_DAYS}-day free trial: [RestoMaster](/restomaster).`,
     si: `**RestoMaster** — අවන්හල් කළමනාකරණය:\n${prodLines('restomaster')}\n\nBilling, KOT print, kitchen display, recipes සහ food cost. දින ${TRIAL_DAYS}ක නොමිලේ trial: [RestoMaster](/restomaster).`,
     sl: `**RestoMaster** — restaurant system eka:\n${prodLines('restomaster')}\n\nBilling, KOT print, kitchen display, recipes, food cost okkoma. Dawas ${TRIAL_DAYS} free trial: [RestoMaster](/restomaster).`,
   },
@@ -103,14 +103,14 @@ const T = {
     sl: `**SalonFlow** — salon system eka:\n${prodLines('salonflow')}\n\nOnline booking, appointments, POS checkout, stock. Dawas ${TRIAL_DAYS} free trial: [SalonFlow](/salonflow).`,
   },
   one: {
-    en: `**Webpoint One ERP** starts at **LKR ${fmt(prod('webpoint-one').plans[0].monthly)}/month** — 12 connected apps: sales & POS, manufacturing, inventory, HR & payroll, finance, CRM, delivery and reports, multi-branch. The final price depends on modules and users. See [Webpoint One](/webpoint-one).`,
-    si: `**Webpoint One ERP** මාසයට **LKR ${fmt(prod('webpoint-one').plans[0].monthly)}** සිට — sales & POS, manufacturing, inventory, HR & payroll, finance, CRM, delivery, reports ඇතුළු apps 12ක්, branches කිහිපයකට. අවසාන මිල modules සහ users අනුව. [Webpoint One](/webpoint-one) බලන්න.`,
-    sl: `**Webpoint One ERP** masakata **LKR ${fmt(prod('webpoint-one').plans[0].monthly)}** idan — sales, POS, manufacturing, stock, HR, payroll, finance, CRM, delivery wage apps 12k, branches godakata. Final price eka modules, users anuwa. [Webpoint One](/webpoint-one) balanna.`,
+    en: `**Webpoint One ERP** starts at **LKR ${fmt(prod('webpoint-one').plans[0].monthly)}/month** — 27 connected apps for sales & POS, purchasing, stock, manufacturing, finance, HR & payroll, CRM, delivery and reports, plus restaurant, hotel and hospital suites, for one branch or many. The final price depends on apps, branches and users. See [Webpoint One](/webpoint-one).`,
+    si: `**Webpoint One ERP** මාසයට **LKR ${fmt(prod('webpoint-one').plans[0].monthly)}** සිට — sales & POS, manufacturing, inventory, HR & payroll, finance, CRM, delivery, reports ඇතුළු apps 27ක්, branches කිහිපයකට. අවසාන මිල modules සහ users අනුව. [Webpoint One](/webpoint-one) බලන්න.`,
+    sl: `**Webpoint One ERP** masakata **LKR ${fmt(prod('webpoint-one').plans[0].monthly)}** idan — sales, POS, manufacturing, stock, HR, payroll, finance, CRM, delivery wage apps 27k, branches godakata. Final price eka modules, users anuwa. [Webpoint One](/webpoint-one) balanna.`,
   },
   lms: {
-    en: `**Webpoint LMS** starts at **LKR ${fmt(prod('webpoint-lms').plans[0].monthly)}/month** — lessons, practice questions, assignments, game mode and tutor explanations in English, Sinhala and Singlish. See [Webpoint LMS](/webpoint-lms).`,
-    si: `**Webpoint LMS** මාසයට **LKR ${fmt(prod('webpoint-lms').plans[0].monthly)}** සිට — පාඩම්, ප්‍රශ්න, assignments, game mode සහ ඉංග්‍රීසි, සිංහල, Singlish පැහැදිලි කිරීම්. [Webpoint LMS](/webpoint-lms) බලන්න.`,
-    sl: `**Webpoint LMS** masakata **LKR ${fmt(prod('webpoint-lms').plans[0].monthly)}** idan — lessons, questions, assignments, game mode, English/Sinhala/Singlish explanations. [Webpoint LMS](/webpoint-lms) balanna.`,
+    en: `**LMS System** starts at **LKR ${fmt(prod('webpoint-lms').plans[0].monthly)}/month** — lessons and videos, tests that mark themselves, assignments, attendance, progress and reports, with separate views for the school office, teachers, students and parents. See [LMS System](/webpoint-lms).`,
+    si: `**LMS System** මාසයට **LKR ${fmt(prod('webpoint-lms').plans[0].monthly)}** සිට — පාඩම් සහ videos, ඉබේම ලකුණු දෙන tests, assignments, පැමිණීම, progress සහ reports. [LMS System](/webpoint-lms) බලන්න.`,
+    sl: `**LMS System** masakata **LKR ${fmt(prod('webpoint-lms').plans[0].monthly)}** idan — lessons, videos, auto mark wena tests, assignments, attendance, progress, reports. [LMS System](/webpoint-lms) balanna.`,
   },
   pos: {
     en: `Our POS systems (monthly, ${TRIAL_DAYS}-day free trial):\n- **Mint POS** (shops & retail) from **LKR 2,499**\n- **RestoMaster** (restaurants) from **LKR 4,999**\n- **SalonFlow** (salons) from **LKR 5,999**\n- **Webpoint One ERP** from **LKR 10,999**\n\nWe also have an offline desktop POS: [POS System](/pos-system). Tell me your business type and I'll suggest one.`,
@@ -118,9 +118,9 @@ const T = {
     sl: `Ape POS systems (masakata, dawas ${TRIAL_DAYS} free trial):\n- **Mint POS** (shop/retail) **LKR 2,499** idan\n- **RestoMaster** (restaurant) **LKR 4,999** idan\n- **SalonFlow** (salon) **LKR 5,999** idan\n- **Webpoint One ERP** **LKR 10,999** idan\n\nInternet nathuwa wada karana desktop POS ekakuth thiyenawa: [POS System](/pos-system). Oyage business eka kiyanna, hoda eka kiyannam.`,
   },
   trial: {
-    en: `Yes! Every ready-made system (Mint POS, RestoMaster, SalonFlow, Webpoint One, Webpoint LMS) has a **${TRIAL_DAYS}-day free trial**. Register free, open [Order](/order), pick the system and plan, and submit. The team sets it up and emails your sign-in details.`,
-    si: `ඔව්! හැම සූදානම් පද්ධතියකටම (Mint POS, RestoMaster, SalonFlow, Webpoint One, Webpoint LMS) **දින ${TRIAL_DAYS}ක නොමිලේ trial** එකක් තියෙනවා. නොමිලේ register වෙලා [Order](/order) පිටුවේ පද්ධතිය සහ පැකේජය තෝරලා submit කරන්න. අපේ කණ්ඩායම setup කරලා login විස්තර email කරනවා.`,
-    sl: `Ow! Hama ready system ekatama (Mint POS, RestoMaster, SalonFlow, Webpoint One, Webpoint LMS) **dawas ${TRIAL_DAYS}ka free trial** ekak thiyenawa. Free register wela [Order](/order) page eke system eka saha plan eka thoorala submit karanna. Team eka setup karala login details email karanawa.`,
+    en: `Yes! Every ready-made system (Mint POS, RestoMaster, SalonFlow, Webpoint One, LMS System) has a **${TRIAL_DAYS}-day free trial**. Register free, open [Order](/order), pick the system and plan, and submit. The team sets it up and emails your sign-in details.`,
+    si: `ඔව්! හැම සූදානම් පද්ධතියකටම (Mint POS, RestoMaster, SalonFlow, Webpoint One, LMS System) **දින ${TRIAL_DAYS}ක නොමිලේ trial** එකක් තියෙනවා. නොමිලේ register වෙලා [Order](/order) පිටුවේ පද්ධතිය සහ පැකේජය තෝරලා submit කරන්න. අපේ කණ්ඩායම setup කරලා login විස්තර email කරනවා.`,
+    sl: `Ow! Hama ready system ekatama (Mint POS, RestoMaster, SalonFlow, Webpoint One, LMS System) **dawas ${TRIAL_DAYS}ka free trial** ekak thiyenawa. Free register wela [Order](/order) page eke system eka saha plan eka thoorala submit karanna. Team eka setup karala login details email karanawa.`,
   },
   contact: {
     en: `You can reach us on:\n- Phone: **070 731 2180** / **071 664 6377**\n- ${WA}\n- Email: **info@webpoint.lk**\n- Office: Suncity Tower, Malabe, Colombo\n\nOr send a message from [Contact](/contact) — we reply within 24 hours.`,
