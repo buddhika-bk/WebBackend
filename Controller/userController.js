@@ -682,6 +682,7 @@ exports.deleteUser = async (req, res) => {
     }
 
     await user.deleteOne();
+    await require('./privateMoneyController').eraseFor(user._id); // team members: nobody else can ever open their private notes
     res.status(200).json({
       success: true,
       message: 'User deleted successfully'

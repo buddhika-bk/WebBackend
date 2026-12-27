@@ -23,6 +23,8 @@ const PERMISSIONS = [
   { key: 'messages.view',   group: 'Customer messages', label: 'Read customer conversations', sensitive: true },
   { key: 'messages.reply',  group: 'Customer messages', label: 'Reply to customers', sensitive: true },
   { key: 'diary.viewAll',   group: 'Daily diary', label: "See every staff member's daily diary (everyone can write their own)", sensitive: true },
+  // onlyRoles: no other role can be given this, not even by an admin
+  { key: 'accounts.manage', group: 'Accounts', label: 'Company accounts: money in and out, staff payments, project profit', sensitive: true, onlyRoles: ['project-manager', 'general-manager'] },
 ];
 const KEYS = PERMISSIONS.map((p) => p.key);
 
@@ -42,12 +44,12 @@ const DEFAULT_ROLES = [
     key: 'project-manager', name: 'Project Manager', color: '#0a84ff',
     description: 'Owns customer projects end to end: clients, orders, progress approval, invoices and agreements.',
     permissions: ['overview.view', 'orders.view', 'orders.manage', 'users.view', 'packages.view', 'projects.client', 'packages.manage', 'members.manage',
-      'progress.submit', 'progress.verify', 'progress.approve', 'invoices.view', 'invoices.manage', 'agreements.view', 'agreements.manage', 'messages.view', 'messages.reply'],
+      'progress.submit', 'progress.verify', 'progress.approve', 'invoices.view', 'invoices.manage', 'agreements.view', 'agreements.manage', 'messages.view', 'messages.reply', 'accounts.manage'],
   },
   {
     key: 'general-manager', name: 'General Manager', color: '#ff375f',
-    description: "Oversees the team: reads everyone's daily diary and writes their own.",
-    permissions: ['diary.viewAll'],
+    description: "Oversees the team and the company accounts: reads everyone's daily diary, records payments and sees project profit.",
+    permissions: ['diary.viewAll', 'accounts.manage'],
   },
   {
     key: 'supervisor', name: 'Supervisor', color: '#ff9f0a',
@@ -66,16 +68,19 @@ const DEFAULT_ROLES = [
   },
 ];
 
-// Keep only known permissions and add whatever they need
-const clean = (list) => {
-  const set = new Set((Array.isArray(list) ? list : []).filter((p) => KEYS.includes(p)));
+// May this role ever have this permission?
+const allowedFor = (roleKey, key) => { const only = PERMISSIONS.find((p) => p.key === key)?.onlyRoles; return !only || only.includes(roleKey); };
+
+// Keep only known permissions this role may have, and add whatever they need
+const clean = (list, roleKey) => {
+  const set = new Set((Array.isArray(list) ? list : []).filter((p) => KEYS.includes(p) && allowedFor(roleKey, p)));
   for (const p of PERMISSIONS) if (set.has(p.key)) p.needs.forEach((n) => set.add(n));
   return [...set];
 };
 
 // Roles saved before invoices/agreements had their own permissions get them once:
 // built-in roles take the new defaults, custom roles inherit from their package access.
-const PERM_VERSION = 4;
+const PERM_VERSION = 5;
 const PM_ROLE = 'project-manager';
 const migrate = (role) => {
   const perms = new Set(role.permissions || []);
@@ -98,9 +103,14 @@ const migrate = (role) => {
     if (def && role.builtIn) def.permissions.filter((p) => /^(progress|projects)\./.test(p)).forEach((p) => perms.add(p));
     else if (perms.has('packages.manage')) perms.add('progress.submit');
   }
+  // v5: company accounts, for the Project Manager and General Manager only
+  if (!allowedFor(role.key, 'accounts.manage')) perms.delete('accounts.manage');
+  else if (from < 5) perms.add('accounts.manage');
+  // Access an admin has given since v4 stays as it is
+  if (from >= 4) return [...perms];
   // Upgrading never hands out sensitive access by itself; admins grant it in the dashboard
   const sensitive = PERMISSIONS.filter((p) => p.sensitive).map((p) => p.key);
-  return role.key === PM_ROLE ? [...perms] : [...perms].filter((p) => !sensitive.includes(p));
+  return role.key === PM_ROLE ? [...perms] : [...perms].filter((p) => !sensitive.includes(p) || (p === 'accounts.manage'));
 };
 
-module.exports = { PERMISSIONS, KEYS, DEFAULT_ROLES, clean, PERM_VERSION, migrate, PM_ROLE };
+module.exports = { PERMISSIONS, KEYS, DEFAULT_ROLES, clean, PERM_VERSION, migrate, PM_ROLE, allowedFor };

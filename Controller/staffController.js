@@ -54,7 +54,7 @@ exports.createRole = async (req, res) => {
   if (problem) return fail(res, 400, problem);
   const key = slug(name);
   const role = await StaffRole.create({ key, name: String(name).trim(), description: String(description || '').trim().slice(0, 200),
-    color: COLOR.test(color) ? color : undefined, permissions: clean(permissions) });
+    color: COLOR.test(color) ? color : undefined, permissions: clean(permissions, key) });
   clearRoleCache();
   await audit(req, { entity: { type: 'role', id: key }, action: 'role.created', meta: { name: role.name, permissions: role.permissions } });
   res.status(201).json({ success: true, role });
@@ -72,7 +72,7 @@ exports.updateRole = async (req, res) => {
   if (description !== undefined) role.description = String(description || '').trim().slice(0, 200);
   if (COLOR.test(color)) role.color = color;
   const before = [...role.permissions];
-  if (permissions !== undefined) role.permissions = clean(permissions);
+  if (permissions !== undefined) role.permissions = clean(permissions, role.key);
   await role.save();
   clearRoleCache();
   await audit(req, { entity: { type: 'role', id: role.key }, action: 'role.updated',
@@ -146,6 +146,7 @@ exports.deleteStaff = async (req, res) => {
   const user = await User.findOne({ _id: req.params.id, userType: 'staff' });
   if (!user) return fail(res, 404, 'Staff member not found.');
   await user.deleteOne();
+  await require('./privateMoneyController').eraseFor(user._id); // nobody else can ever open their private notes
   await audit(req, { entity: { type: 'staff', id: String(user._id) }, action: 'staff.deleted', meta: { email: user.email, role: user.staffRole } });
   res.json({ success: true });
 };

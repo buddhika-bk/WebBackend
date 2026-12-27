@@ -10,6 +10,8 @@ const Conversation = require('../models/Conversation');
 const Order = require('../models/Order');
 const ServiceOrder = require('../models/ServiceOrder');
 const User = require('../models/User');
+const LedgerEntry = require('../models/LedgerEntry');
+const { dueFor } = require('./privateMoneyController');
 const { TeamConversation } = require('../models/TeamChat');
 const { permissionsFor, memberRoleFor, leadsProject } = require('../middleware/authMiddleware');
 
@@ -119,6 +121,12 @@ const buildStaffFeed = async (user) => {
     const users = await User.find({ userType: { $in: ['personal', 'business'] }, createdAt: { $gte: since } }).select('email userType personalDetails businessDetails createdAt').sort({ createdAt: -1 }).limit(30).lean();
     users.forEach((u) => add({ id: `u-${u._id}`, type: 'user', title: `New ${u.userType} customer`, body: nameOf(u), at: u.createdAt, tab: 'users', userId: String(u._id) }));
   }
+
+  // ── Money: payments made to me, and my own private reminders ──
+  const paid = await LedgerEntry.find({ staff: user._id, kind: 'staff-payment', voidedAt: null, createdAt: { $gte: since } }).select('amount projectTitle createdAt').sort({ createdAt: -1 }).limit(30).lean();
+  paid.forEach((e) => add({ id: `pay-${e._id}`, type: 'payment', title: `You received ${money(e.amount)}`, body: `For ${e.projectTitle}`, at: e.createdAt, tab: 'profile' }));
+  const due = await dueFor(user._id).catch(() => []);
+  due.forEach((s) => add({ id: `due-${s._id}-${s.due}`, type: 'alert', action: true, title: `${s.type === 'in' ? 'Money expected' : 'Payment due'}: ${s.title}`, body: `${money(s.amount)} · only you can see this`, at: new Date(Math.max(new Date(`${s.due}T00:00:00+05:30`), since)), tab: 'my-money' })); // a very late bill still shows
 
   // ── Team chat ──
   const tconvs = await TeamConversation.find({ members: user._id, 'lastMessage.at': { $gte: since } }).select('type name lastMessage reads members').populate('lastMessage.sender', 'staffDetails email').lean();

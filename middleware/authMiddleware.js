@@ -126,6 +126,18 @@ const permissionsFor = async (user) => {
 exports.permissionsFor = permissionsFor;
 exports.clearRoleCache = () => roleCache.clear();
 
+// Company accounts: admin, or a General Manager / Project Manager whose role has it switched on.
+// The role itself is checked too, so no other role gets in whatever is stored for it.
+exports.accountsAccess = async (req, res, next) => {
+  try {
+    const { allowedFor } = require('../utils/permissions');
+    const ok = req.user?.userType === 'admin'
+      || (req.user?.userType === 'staff' && allowedFor(req.user.staffRole, 'accounts.manage') && (await permissionsFor(req.user)).includes('accounts.manage'));
+    if (ok) return next();
+    return res.status(403).json({ success: false, message: 'Only an admin, General Manager or Project Manager can open the accounts.' });
+  } catch (e) { return next(e); }
+};
+
 exports.can = (...needed) => async (req, res, next) => {
   if (!req.user) return res.status(401).json({ success: false, message: 'User not authenticated' });
   try {

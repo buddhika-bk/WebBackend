@@ -22,6 +22,8 @@ const serviceOrderRoutes = require('./Route/serviceOrderRoutes');
 const fxRoutes = require('./Route/fxRoutes');
 const assistantRoutes = require('./Route/assistantRoutes');
 const diaryRoutes = require('./Route/diaryRoutes');
+const accountsRoutes = require('./Route/accountsRoutes');
+const privateMoneyRoutes = require('./Route/privateMoneyRoutes');
 
 const app  = express();
 const port = process.env.PORT || 3000;
@@ -45,7 +47,7 @@ app.use(cors({
   },
   credentials: true,
   methods: ['GET','POST','PUT','DELETE','OPTIONS','PATCH'],
-  allowedHeaders: ['Content-Type','Authorization','X-Requested-With']
+  allowedHeaders: ['Content-Type','Authorization','X-Requested-With','X-Money-Pass']
 }));
 
 app.use(express.json({ limit: '10mb' }));
@@ -69,6 +71,8 @@ app.use('/api/service-orders', serviceOrderRoutes);
 app.use('/api/fx', fxRoutes);
 app.use('/api/assistant', assistantRoutes);
 app.use('/api/diary', diaryRoutes);
+app.use('/api/accounts', accountsRoutes);
+app.use('/api/my-money', privateMoneyRoutes);
 
 app.get('/', (req, res) => res.json({ message: 'WebPoint POS API v2', status: 'ok' }));
 
