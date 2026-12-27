@@ -24,6 +24,7 @@ const assistantRoutes = require('./Route/assistantRoutes');
 const diaryRoutes = require('./Route/diaryRoutes');
 const accountsRoutes = require('./Route/accountsRoutes');
 const privateMoneyRoutes = require('./Route/privateMoneyRoutes');
+const trafficRoutes = require('./Route/trafficRoutes');
 
 const app  = express();
 const port = process.env.PORT || 3000;
@@ -73,6 +74,7 @@ app.use('/api/assistant', assistantRoutes);
 app.use('/api/diary', diaryRoutes);
 app.use('/api/accounts', accountsRoutes);
 app.use('/api/my-money', privateMoneyRoutes);
+app.use('/api/visits', trafficRoutes);
 
 app.get('/', (req, res) => res.json({ message: 'WebPoint POS API v2', status: 'ok' }));
 

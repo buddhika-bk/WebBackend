@@ -5,6 +5,7 @@
 // the dashboard marks these so admins grant them knowingly.
 const PERMISSIONS = [
   { key: 'overview.view',   group: 'Dashboard', label: 'View overview & analytics', sensitive: true },
+  { key: 'traffic.view',    group: 'Dashboard', label: 'View website traffic: pages, sources and countries (no personal details)' },
   { key: 'orders.view',     group: 'Orders & trials', label: 'View orders and trials', sensitive: true },
   { key: 'orders.manage',   group: 'Orders & trials', label: 'Start trials, activate, cancel, approve plan changes', sensitive: true },
   { key: 'users.view',      group: 'Customers', label: 'View customer accounts', sensitive: true },
