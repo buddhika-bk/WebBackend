@@ -16,6 +16,8 @@ const sum = (list, f = (e) => e.amount) => round(list.reduce((s, e) => s + f(e),
 const newNo = (date) => `ACC-${date.slice(2).replace(/-/g, '')}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
 const DEBIT_SIDE = ['asset', 'expense'];
 const LIVE = { voidedAt: null };
+// waiting → received, or missing ("I did not get it") → received
+const stateOf = (e) => (e.kind === 'staff-payment' ? e.answer || 'waiting' : null);
 
 // ── Confirmed client payments go into the books by themselves ──
 // Runs when the accounts are opened, so payments confirmed before this feature existed are included too.
@@ -53,6 +55,7 @@ const view = (e, acc) => ({
   project: e.project ? { _id: e.project, title: e.projectTitle } : null,
   staff: e.staff ? { _id: e.staff, name: e.staffName } : null,
   method: e.method, reference: e.reference, note: e.note, by: e.createdByName, createdAt: e.createdAt,
+  state: stateOf(e), stateAt: e.answerAt, stateNote: e.answerNote,
   automatic: e.sourceKey.startsWith('invoice:'),
   voided: e.voidedAt ? { at: e.voidedAt, by: e.voidedByName, reason: e.voidReason } : null,
 });
@@ -73,7 +76,7 @@ const period = (q) => {
 // GET /api/accounts/summary?from&to
 exports.summary = async (req, res) => {
   const [all, accounts, pkgs] = await Promise.all([
-    LedgerEntry.find(LIVE).select('date kind amount debit credit project projectTitle staff staffName').lean(),
+    LedgerEntry.find(LIVE).select('date kind amount debit credit project projectTitle staff staffName answer').lean(),
     Account.find().sort({ code: 1 }).lean(),
     Package.find().select('title status price').lean(),
   ]);
@@ -86,7 +89,7 @@ exports.summary = async (req, res) => {
     _id: id, title: info.get(id)?.title || rows[0].projectTitle, status: info.get(id)?.status || 'deleted', ...totalsOf(rows),
   })).sort((a, b) => b.income + b.expenses - a.income - a.expenses);
   const staff = [...group(list.filter((e) => e.kind === 'staff-payment'), 'staff')].map(([id, rows]) => ({
-    _id: id, name: rows[0].staffName, total: sum(rows), payments: rows.length, last: rows.reduce((d, e) => (e.date > d ? e.date : d), ''),
+    _id: id, name: rows[0].staffName, total: sum(rows), payments: rows.length, waiting: rows.filter((e) => !e.answer).length, missing: rows.filter((e) => e.answer === 'missing').length, last: rows.reduce((d, e) => (e.date > d ? e.date : d), ''),
   })).sort((a, b) => b.total - a.total);
   const expenses = [...group(list.filter((e) => e.kind === 'expense' || e.kind === 'staff-payment'), 'debit')]
     .map(([id, rows]) => ({ _id: id, name: accounts.find((a) => String(a._id) === id)?.name, total: sum(rows) })).sort((a, b) => b.total - a.total);
@@ -124,6 +127,7 @@ exports.entries = async (req, res) => {
   const q = req.query;
   const filter = { ...period(q) };
   if (LedgerEntry.KINDS.includes(q.kind)) filter.kind = q.kind;
+  if (['waiting', 'received', 'missing'].includes(q.state)) Object.assign(filter, { kind: 'staff-payment', voidedAt: null, answer: q.state === 'waiting' ? null : q.state });
   if (isId(q.project)) filter.project = q.project;
   if (isId(q.staff)) filter.staff = q.staff;
   const and = [];
@@ -267,8 +271,27 @@ exports.mine = async (req, res) => {
   res.set('Cache-Control', 'no-store');
   res.json({
     success: true,
-    totals: { all: sum(live), month: sum(live.filter((e) => e.date.slice(0, 7) === now.slice(0, 7))), year: sum(live.filter((e) => e.date.slice(0, 4) === now.slice(0, 4))) },
+    totals: { all: sum(live), received: sum(live.filter((e) => e.answer === 'received')), waiting: sum(live.filter((e) => e.answer !== 'received')), month: sum(live.filter((e) => e.date.slice(0, 7) === now.slice(0, 7))), year: sum(live.filter((e) => e.date.slice(0, 4) === now.slice(0, 4))) },
     projects: [...projects.values()].sort((a, b) => b.total - a.total),
-    payments: rows.map((e) => ({ _id: e._id, no: e.no, date: e.date, amount: e.amount, project: e.projectTitle, method: e.method, reference: e.reference, note: e.note, cancelled: e.voidedAt ? e.voidReason : null })),
+    payments: rows.map((e) => ({ _id: e._id, no: e.no, date: e.date, amount: e.amount, project: e.projectTitle, method: e.method, reference: e.reference, note: e.note, state: stateOf(e), stateAt: e.answerAt, stateNote: e.answerNote, cancelled: e.voidedAt ? e.voidReason : null })),
   });
+};
+
+// POST /api/accounts/my-payments/:id/answer  { received: true } or { received: false, note }
+exports.answer = async (req, res) => {
+  const received = req.body?.received;
+  if (typeof received !== 'boolean') return fail(res, 'Choose whether you received this payment.');
+  if (!isId(req.params.id)) return fail(res, 'Payment not found', 404);
+  const mine = { _id: req.params.id, staff: req.user._id, kind: 'staff-payment' };
+  const note = received ? '' : text(req.body.note, 200);
+  // "Received" is final, and a cancelled payment cannot be answered
+  const done = await LedgerEntry.findOneAndUpdate({ ...mine, ...LIVE, answer: { $ne: 'received' } }, { answer: received ? 'received' : 'missing', answerAt: new Date(), answerNote: note }, { new: true });
+  if (!done) {
+    const e = await LedgerEntry.findOne(mine).select('voidedAt answer').lean();
+    if (!e) return fail(res, 'Payment not found', 404);
+    if (e.voidedAt) return fail(res, 'This payment was cancelled.', 409);
+    return received ? res.json({ success: true, state: 'received' }) : fail(res, 'You already confirmed that you received this payment.', 409);
+  }
+  await audit(req, { entity: { type: 'ledger', id: String(done._id) }, action: received ? 'ledger.received' : 'ledger.not_received', toState: done.answer, comment: note, meta: { no: done.no, amount: done.amount } });
+  return res.json({ success: true, state: done.answer });
 };

@@ -1,12 +1,12 @@
 const mongoose = require('mongoose');
 
-// A team member's own money notes. "data" is encrypted (utils/privateVault.js): amounts, titles and notes
+// Cashvero: a person's own money notes (customers and team members). "data" is encrypted (utils/privateVault.js): amounts, titles and notes
 // are never stored in readable form, and every query must filter by owner.
 const owner = { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true };
 
 const recordSchema = new mongoose.Schema({
   owner: { ...owner, index: true },
-  kind: { type: String, enum: ['entry', 'schedule'], required: true },
+  kind: { type: String, enum: ['entry', 'schedule', 'budget', 'goal', 'debt'], required: true },
   data: { type: String, required: true },
 }, { timestamps: true });
 

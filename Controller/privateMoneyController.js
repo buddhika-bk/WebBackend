@@ -1,4 +1,5 @@
-// "My money": each team member's own income, spending and payment schedule.
+// Cashvero: each person's own income, spending, bills, budgets, savings goals and lending notes.
+// Free for every customer and team member.
 // Private by design: every query is limited to the signed-in person, there is no admin or manager view,
 // nothing is written to the audit log, and the notes are encrypted before they are stored.
 const mongoose = require('mongoose');
@@ -30,7 +31,7 @@ exports.unlock = async (req, res, next) => {
   req.vault = v;
   req.dataKey = v.salt ? vault.readPass(me, v.version, req.get('X-Money-Pass')) : await vault.unwrapKey(me, v.key);
   if (req.dataKey) return next();
-  if (v.salt) return fail(res, 'Enter your PIN to open My money.', 423, { locked: true });
+  if (v.salt) return fail(res, 'Enter your PIN to open Cashvero.', 423, { locked: true });
   return fail(res, 'Your private notes cannot be opened on this server. The key file may be missing; ask for it to be restored from the backup.', 503);
 };
 
@@ -95,6 +96,10 @@ exports.overview = async (req, res) => {
   // Everything still to pay or receive until the end of this month, including late ones
   const monthEnd = `${now.slice(0, 7)}-31`;
   const strip = ({ raw, kind, createdAt, day, ...r }) => r;
+  const newest = (k) => all.filter((r) => r.kind === k).sort((a, b) => b.createdAt - a.createdAt);
+  const budgets = [...new Map(newest('budget').reverse().map((b) => [b.category, b])).values()] // one limit for each category
+    .map((b) => ({ category: b.category, limit: b.amount, spent: cats[b.category] || 0 })).sort((a, b) => b.spent / b.limit - a.spent / a.limit);
+  const debts = newest('debt').map(strip);
   res.json({
     success: true, today: now, month, pin: !!req.vault.salt,
     totals: of(inMonth), balance: of(entries).left,
@@ -102,6 +107,8 @@ exports.overview = async (req, res) => {
     categories: Object.entries(cats).map(([name, t]) => ({ name, total: t })).sort((a, b) => b.total - a.total),
     months: lastMonths(6, month).map((m) => ({ month: m, ...of(entries.filter((e) => e.date.slice(0, 7) === m)) })),
     entries: inMonth.map(strip), schedules: schedules.map(strip),
+    budgets, goals: newest('goal').map(strip), debts,
+    owed: { toMe: round(debts.filter((d) => d.type === 'lent').reduce((s, d) => s + d.amount - d.paid, 0)), byMe: round(debts.filter((d) => d.type === 'borrowed').reduce((s, d) => s + d.amount - d.paid, 0)) },
   });
 };
 
@@ -150,6 +157,104 @@ exports.done = async (req, res) => {
     throw e;
   }
   return res.json({ success: true, next: s.repeat === 'none' ? null : next.due });
+};
+
+// GET /api/my-money/entries — every note, for search and the Excel (CSV) download
+exports.allEntries = async (req, res) => {
+  const rows = (await readAll(req, 'entry')).sort((a, b) => (a.date === b.date ? b.createdAt - a.createdAt : a.date < b.date ? 1 : -1));
+  res.json({ success: true, entries: rows.map(({ raw, kind, createdAt, ...r }) => r) });
+};
+
+// PUT /api/my-money/budgets  { category, amount } — monthly limit for a category; 0 takes it off
+exports.setBudget = async (req, res) => {
+  const category = text(req.body?.category, 40);
+  const amount = round(Number(req.body?.amount));
+  if (!category) return fail(res, 'Choose a category.');
+  if (!Number.isFinite(amount) || amount < 0 || amount > 1e9) return fail(res, 'Enter the most you want to spend in a month.');
+  const old = (await readAll(req, 'budget')).filter((b) => b.category === category).map((b) => b._id);
+  if (amount) {
+    if (await full(req)) return fail(res, FULL);
+    await add(req, 'budget', { category, amount });
+  }
+  await PrivateRecord.deleteMany({ _id: { $in: old }, owner: req.user._id, kind: 'budget' });
+  return res.json({ success: true });
+};
+
+// Saves the changed goal or debt, and (when asked) notes the same money as spent or received.
+// "was" is the figure the person had on screen: a double click or an old tab cannot count twice.
+const FULL = 'You have reached the limit of saved notes. Delete some old ones first.';
+const saveWithNote = async (req, res, found, next, entry) => {
+  if (!(await change(req, found.row, next))) return fail(res, 'This was just changed somewhere else. Please refresh.', 409);
+  try { if (entry) await add(req, 'entry', entry); } catch (e) {
+    await PrivateRecord.updateOne({ _id: found.row._id, owner: req.user._id }, { data: found.row.data });
+    throw e;
+  }
+  return res.json({ success: true });
+};
+const amountOf = (v) => { const n = round(Number(v)); return Number.isFinite(n) && n > 0 && n <= 1e9 ? n : null; };
+const dayOr = (v) => (isDay(v) ? v : today());
+
+// Savings goals: { title, amount (target), saved, by }
+const goalFrom = (b, old) => {
+  const title = text(b?.title, 80); const amount = amountOf(b?.amount);
+  if (!title) return { error: 'Give the goal a name, for example “New phone”.' };
+  if (!amount) return { error: 'Enter how much you want to save.' };
+  return { title, amount, saved: old?.saved || 0, by: isDay(b.by) ? b.by : '' };
+};
+exports.addGoal = async (req, res) => {
+  const v = goalFrom(req.body);
+  if (v.error) return fail(res, v.error);
+  if (await full(req)) return fail(res, FULL);
+  return res.status(201).json({ success: true, goal: await add(req, 'goal', v) });
+};
+exports.editGoal = edit('goal', goalFrom);
+exports.removeGoal = remove('goal');
+// POST /goals/:id/move  { amount, out, was, note }
+exports.moveGoal = async (req, res) => {
+  const found = await one(req, 'goal'); const b = req.body || {}; const amount = amountOf(b.amount);
+  if (!found) return fail(res, 'Not found', 404);
+  if (!amount) return fail(res, 'Enter an amount greater than zero.');
+  const g = found.value;
+  if (b.was !== g.saved) return fail(res, 'This was just changed. Please check the figure and try again.', 409);
+  if (b.out && amount > g.saved) return fail(res, 'You cannot take out more than you have saved here.');
+  if (b.note && await full(req)) return fail(res, FULL);
+  return saveWithNote(req, res, found, { ...g, saved: round(g.saved + (b.out ? -amount : amount)) },
+    b.note && { type: b.out ? 'in' : 'out', amount, category: 'Savings', note: g.title, date: dayOr(b.date) });
+};
+
+// Lending: { person, type: lent | borrowed, amount, paid, date, due, note }
+const debtFrom = (b, old) => {
+  const person = text(b?.person, 60); const amount = amountOf(b?.amount);
+  if (!person) return { error: 'Write the person’s name.' };
+  if (!amount) return { error: 'Enter an amount greater than zero.' };
+  if (old && amount < old.paid) return { error: 'The amount cannot be less than what is already paid back.' };
+  return { person, amount, type: old ? old.type : b.type === 'borrowed' ? 'borrowed' : 'lent', paid: old?.paid || 0, date: isDay(b.date) ? b.date : old?.date || today(), due: isDay(b.due) ? b.due : '', note: text(b.note, 200) };
+};
+exports.addDebt = async (req, res) => {
+  const v = debtFrom(req.body);
+  if (v.error) return fail(res, v.error);
+  if (await full(req)) return fail(res, FULL);
+  const debt = await add(req, 'debt', v);
+  if (req.body.alsoNote) {
+    try { await add(req, 'entry', { type: v.type === 'lent' ? 'out' : 'in', amount: v.amount, category: v.type === 'lent' ? 'Lent' : 'Borrowed', note: v.person, date: v.date }); } catch (e) {
+      await PrivateRecord.deleteOne({ _id: debt._id, owner: req.user._id }); throw e;
+    }
+  }
+  return res.status(201).json({ success: true, debt });
+};
+exports.editDebt = edit('debt', debtFrom);
+exports.removeDebt = remove('debt');
+// POST /debts/:id/pay  { amount, was, note } — some or all of it was paid back
+exports.payDebt = async (req, res) => {
+  const found = await one(req, 'debt'); const b = req.body || {}; const amount = amountOf(b.amount);
+  if (!found) return fail(res, 'Not found', 404);
+  if (!amount) return fail(res, 'Enter an amount greater than zero.');
+  const d = found.value;
+  if (b.was !== d.paid) return fail(res, 'This was just changed. Please check the figure and try again.', 409);
+  if (amount > round(d.amount - d.paid)) return fail(res, 'That is more than what is left to pay back.');
+  if (b.note && await full(req)) return fail(res, FULL);
+  return saveWithNote(req, res, found, { ...d, paid: round(d.paid + amount) },
+    b.note && { type: d.type === 'lent' ? 'in' : 'out', amount, category: d.type === 'lent' ? 'Paid back to me' : 'Paid back', note: d.person, date: dayOr(b.date) });
 };
 
 // ── PIN ───────────────────────────────────────────────

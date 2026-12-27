@@ -8,6 +8,7 @@ const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).cat
 router.use(protect, authorize('admin', 'staff'));
 // Everyone on the team: only the payments made to themselves
 router.get('/my-payments', wrap(ctrl.mine));
+router.post('/my-payments/:id/answer', wrap(ctrl.answer));
 
 // Everything below: admin, General Manager and Project Manager only
 router.use(accountsAccess, wrap(ctrl.ready));

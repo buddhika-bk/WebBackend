@@ -14,6 +14,7 @@ const LedgerEntry = require('../models/LedgerEntry');
 const { dueFor } = require('./privateMoneyController');
 const { TeamConversation } = require('../models/TeamChat');
 const { permissionsFor, memberRoleFor, leadsProject } = require('../middleware/authMiddleware');
+const { allowedFor } = require('../utils/permissions');
 
 const DAYS = 60;
 const ROLE = { pm: 'project manager', developer: 'developer', supervisor: 'supervisor', designer: 'designer' };
@@ -43,7 +44,7 @@ const buildStaffFeed = async (user) => {
   const me = String(user._id);
   const isAdmin = user.userType === 'admin';
   const perms = await permissionsFor(user);
-  const has = (p) => isAdmin || perms.includes(p);
+  const has = (p) => isAdmin || (perms.includes(p) && allowedFor(user.staffRole, p));
   const since = new Date(Date.now() - DAYS * 864e5);
   const items = [];
   const add = (o) => o.at && new Date(o.at) >= since && items.push({ ...o, at: new Date(o.at) });
@@ -123,8 +124,16 @@ const buildStaffFeed = async (user) => {
   }
 
   // ── Money: payments made to me, and my own private reminders ──
-  const paid = await LedgerEntry.find({ staff: user._id, kind: 'staff-payment', voidedAt: null, createdAt: { $gte: since } }).select('amount projectTitle createdAt').sort({ createdAt: -1 }).limit(30).lean();
-  paid.forEach((e) => add({ id: `pay-${e._id}`, type: 'payment', title: `You received ${money(e.amount)}`, body: `For ${e.projectTitle}`, at: e.createdAt, tab: 'profile' }));
+  const paid = await LedgerEntry.find({ staff: user._id, kind: 'staff-payment', voidedAt: null, createdAt: { $gte: since } }).select('amount projectTitle createdAt answer').sort({ createdAt: -1 }).limit(30).lean();
+  paid.forEach((e) => add(e.answer === 'received'
+    ? { id: `pay-${e._id}`, type: 'payment', title: `You received ${money(e.amount)}`, body: `For ${e.projectTitle}`, at: e.createdAt, tab: 'profile' }
+    : { id: `pay-${e._id}`, type: 'payment', action: true, title: `${money(e.amount)} was sent to you`, body: `For ${e.projectTitle}. Confirm when you receive it.`, at: e.createdAt, tab: 'profile' }));
+  if (has('accounts.manage')) { // what the staff answered, for the people who run the accounts
+    const answers = await LedgerEntry.find({ answerAt: { $gte: since }, voidedAt: null, staff: { $ne: user._id } }).select('amount projectTitle staffName answer answerAt answerNote').sort({ answerAt: -1 }).limit(30).lean();
+    answers.forEach((e) => add(e.answer === 'received'
+      ? { id: `ans-${e._id}-r`, type: 'success', title: `${e.staffName} received ${money(e.amount)}`, body: `For ${e.projectTitle}`, at: e.answerAt, tab: 'accounts' }
+      : { id: `ans-${e._id}-m`, type: 'alert', action: true, title: `${e.staffName} did not get ${money(e.amount)}`, body: short(e.answerNote || `For ${e.projectTitle}`), at: e.answerAt, tab: 'accounts' }));
+  }
   const due = await dueFor(user._id).catch(() => []);
   due.forEach((s) => add({ id: `due-${s._id}-${s.due}`, type: 'alert', action: true, title: `${s.type === 'in' ? 'Money expected' : 'Payment due'}: ${s.title}`, body: `${money(s.amount)} · only you can see this`, at: new Date(Math.max(new Date(`${s.due}T00:00:00+05:30`), since)), tab: 'my-money' })); // a very late bill still shows
 

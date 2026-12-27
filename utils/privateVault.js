@@ -1,4 +1,4 @@
-// Encryption for the staff members' private money notes.
+// Encryption for each person's private money notes (Cashvero).
 //   server key  → private_uploads/private-money.key (created once; never in git or in the database)
 //   data key    → one per person, stored encrypted with the server key, plus their PIN when they set one
 //   notes       → encrypted with the person's data key

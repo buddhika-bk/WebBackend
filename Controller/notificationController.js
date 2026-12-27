@@ -5,6 +5,7 @@ const Order = require('../models/Order');
 const ServiceOrder = require('../models/ServiceOrder');
 const Conversation = require('../models/Conversation');
 const User = require('../models/User');
+const { dueFor } = require('./privateMoneyController');
 const { statusOf, DUE_DAY_END } = require('../utils/invoiceView');
 
 const money = (n, c = 'LKR') => `${c} ${Number(n || 0).toLocaleString('en-US')}`;
@@ -57,6 +58,8 @@ const buildFeed = async (userId) => {
   for (const o of sorders) {
     (o.history || []).forEach((h, i) => add({ id: `so-${o._id}-${i}`, type: h.status === 'cancelled' ? 'alert' : 'order', title: `${SO_TEXT[h.status] || 'Order updated'} · ${o.service.name}`, body: `${o.plan.name} · ${o.orderNo}`, at: h.at, tab: 'service-packages', ref: String(o._id) }));
   }
+  // Cashvero: the person's own bills that are due today or late (nothing while a PIN is on)
+  (await dueFor(userId).catch(() => [])).forEach((s) => add({ id: `due-${s._id}-${s.due}`, type: 'alert', action: true, title: `${s.type === 'in' ? 'Money expected' : 'Payment due'}: ${s.title}`, body: `${money(s.amount)}. Only you can see this.`, at: `${s.due}T00:00:00+05:30`, tab: 'my-money' }));
   if (conv?.unreadByUser > 0) {
     add({ id: `chat-${new Date(conv.lastMessage?.createdAt || conv.updatedAt).getTime()}`, type: 'message', title: `${conv.unreadByUser} new message${conv.unreadByUser > 1 ? 's' : ''} from WebPoint`, body: conv.lastMessage?.content || 'Open Messages to read and reply.', at: conv.lastMessage?.createdAt || conv.updatedAt, tab: 'messages' });
   }

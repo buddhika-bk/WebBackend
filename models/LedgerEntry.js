@@ -23,6 +23,10 @@ const ledgerSchema = new mongoose.Schema({
   note: { type: String, trim: true, maxlength: 300 },
   // invoice:<id> for confirmed client payments, req:<user>:<id> for typed entries: the same thing is never recorded twice
   sourceKey: { type: String, required: true, unique: true },
+  // Staff payments: the person's own answer. Empty = sent, waiting for them. 'received' is final.
+  answer: { type: String, enum: ['received', 'missing'] },
+  answerAt: Date,
+  answerNote: { type: String, trim: true, maxlength: 200 },
   createdBy: ref('User'),
   createdByName: String,
   voidedAt: Date,
