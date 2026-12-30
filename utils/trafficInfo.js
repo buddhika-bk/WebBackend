@@ -11,7 +11,7 @@ const cleanPath = (raw) => {
   p = p.split('/').map((s) => (/^\d+$|^[0-9a-f]{16,}$|@|%40/.test(s) || s.length > 60 ? ':id' : s)).join('/');
   return /^[\w\-./:%~]+$/.test(p) ? p.slice(0, 120) : null;
 };
-const isTeamPage = (p) => /^\/(admin|staff)(\/|$)/.test(p);
+const isTeamPage = (p) => /^\/(admin|staff|tango)(\/|$)/.test(p);
 
 // ── Source: where the visit came from ──
 const SITES = [
