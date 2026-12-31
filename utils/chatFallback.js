@@ -29,7 +29,7 @@ const INTENTS = [
   ['software', /software|custom system|system ekak|hospital|pharmacy|inventory|crm|සොෆ්ට්වෙයාර්|පද්ධති/i],
   ['trial', /trial|free|demo|nomile|නොමිලේ|ට්‍රයල්|ට්රයල්|ඩෙමෝ/i],
   ['hours', /\bopen\b|hours|closed?\b|weekend|sunday|saturday|welawa|velawa|wela\b|වේලාව|විවෘත|ඉරිදා|සෙනසුරාදා/i],
-  ['location', /where|location|address|office|malabe|koheda|\bkohe\b|ලිපින|කොහෙද|කාර්යාල|ස්ථාන/i],
+  ['location', /where|location|address|office|malabe|rajagiriya|koheda|\bkohe\b|ලිපින|කොහෙද|කාර්යාල|ස්ථාන/i],
   ['contact', /contact|phone|call|whatsapp|number|email|mail|ammata|katha|kathakaranna|අංක|දුරකථන|කතා|ඊමේල්|සම්බන්ධ/i],
   ['order', /order|buy|purchase|\bpay|payment|bank|invoice|how to (get|start)|ganna|gannay|ගන්නේ|ගන්න|මිලදී|ගෙවන්|ඕඩර්/i],
   ['about', /about (you|webpoint|your company|the company|us)|who are you|your (company|team)|oyala (gana|kauda|kawda)|\b(ceo|founder|owner)\b|ape gana|webpoint gana|ඔයාලා කවුද|ඔබ කවුද|ආයතනය ගැන|සමාගම ගැන/i],
@@ -123,9 +123,9 @@ const T = {
     sl: `Ow! Hama ready system ekatama (Mint POS, RestoMaster, SalonFlow, Webpoint One, LMS System) **dawas ${TRIAL_DAYS}ka free trial** ekak thiyenawa. Free register wela [Order](/order) page eke system eka saha plan eka thoorala submit karanna. Team eka setup karala login details email karanawa.`,
   },
   contact: {
-    en: `You can reach us on:\n- Phone: **070 731 2180** / **071 664 6377**\n- ${WA}\n- Email: **info@webpoint.lk**\n- Office: Suncity Tower, Malabe, Colombo\n\nOr send a message from [Contact](/contact) — we reply within 24 hours.`,
-    si: `අපිව සම්බන්ධ කරගන්න:\n- දුරකථන: **070 731 2180** / **071 664 6377**\n- ${WA}\n- Email: **info@webpoint.lk**\n- කාර්යාලය: Suncity Tower, මාලබේ, කොළඹ\n\n[Contact](/contact) පිටුවෙනුත් පණිවිඩයක් එවන්න පුළුවන් — පැය 24ක් ඇතුළත පිළිතුරු දෙනවා.`,
-    sl: `Apiwa contact karanna:\n- Phone: **070 731 2180** / **071 664 6377**\n- ${WA}\n- Email: **info@webpoint.lk**\n- Office: Suncity Tower, Malabe, Colombo\n\n[Contact](/contact) page eken message ekak dannath puluwan — paya 24n reply karanawa.`,
+    en: `You can reach us on:\n- Phone: **070 731 2180** / **071 664 6377**\n- ${WA}\n- Email: **info@webpoint.lk**\n- Office: Jana Jaya City Mall, Rajagiriya, Colombo\n\nOr send a message from [Contact](/contact) — we reply within 24 hours.`,
+    si: `අපිව සම්බන්ධ කරගන්න:\n- දුරකථන: **070 731 2180** / **071 664 6377**\n- ${WA}\n- Email: **info@webpoint.lk**\n- කාර්යාලය: Jana Jaya City Mall, රාජගිරිය, කොළඹ\n\n[Contact](/contact) පිටුවෙනුත් පණිවිඩයක් එවන්න පුළුවන් — පැය 24ක් ඇතුළත පිළිතුරු දෙනවා.`,
+    sl: `Apiwa contact karanna:\n- Phone: **070 731 2180** / **071 664 6377**\n- ${WA}\n- Email: **info@webpoint.lk**\n- Office: Jana Jaya City Mall, Rajagiriya, Colombo\n\n[Contact](/contact) page eken message ekak dannath puluwan — paya 24n reply karanawa.`,
   },
   hours: {
     en: 'Our office hours: **Monday–Friday 9:00 AM – 6:00 PM**, **Saturday 9:00 AM – 1:00 PM**, Sunday closed. I (WebPoint AI) am here 24/7.',
@@ -133,9 +133,9 @@ const T = {
     sl: 'Office welawa: **Monday–Friday 9:00 AM – 6:00 PM**, **Saturday 9:00 AM – 1:00 PM**, Sunday close. Mama (WebPoint AI) paya 24ma innawa.',
   },
   location: {
-    en: 'Our office is at **Suncity Tower, Malabe, Colombo**, Sri Lanka. The map is on [Contact](/contact).',
-    si: 'අපේ කාර්යාලය **Suncity Tower, මාලබේ, කොළඹ**. සිතියම [Contact](/contact) පිටුවේ තියෙනවා.',
-    sl: 'Ape office eka **Suncity Tower, Malabe, Colombo**. Map eka [Contact](/contact) page eke thiyenawa.',
+    en: 'Our office is at **Jana Jaya City Mall, Rajagiriya, Colombo**, Sri Lanka. The map is on [Contact](/contact).',
+    si: 'අපේ කාර්යාලය **Jana Jaya City Mall, රාජගිරිය, කොළඹ**. සිතියම [Contact](/contact) පිටුවේ තියෙනවා.',
+    sl: 'Ape office eka **Jana Jaya City Mall, Rajagiriya, Colombo**. Map eka [Contact](/contact) page eke thiyenawa.',
   },
   order: {
     en: `How to order:\n- **Systems** (Mint POS, RestoMaster…): open [Order](/order), choose the system and plan — starts with a ${TRIAL_DAYS}-day free trial.\n- **Services** (website, design, software, apps): pick a plan on [Services](/service) and submit. You get an invoice right away and the team confirms the final quote. Payment can be made by **bank transfer**.\n\nYou'll need a free account: [Register](/register).`,
@@ -143,9 +143,9 @@ const T = {
     sl: `Order karana widiha:\n- **Systems** (Mint POS, RestoMaster…): [Order](/order) page eke system eka, plan eka thoorala — dawas ${TRIAL_DAYS} free trial ekakin patan gannawa.\n- **Services** (website, design, software, apps): [Services](/service) eke plan ekak thoorala submit karanna. Invoice eka ewelema enawa, final price eka team eka confirm karanawa. **Bank transfer** walin gewanna puluwan.\n\nFree account ekak ona: [Register](/register).`,
   },
   about: {
-    en: 'WebPoint.lk is a Sri Lankan software and digital solutions company founded in **2020** in Colombo, now based at Suncity Tower, Malabe. We have delivered 50+ projects, grown to a 15+ member team, serve international clients and won the **Best Tech Startup Award 2024**. CEO & Lead Developer: **Buddhika Kaveeja**. More on [About](/about).',
-    si: 'WebPoint.lk කියන්නේ **2020** දී කොළඹ ආරම්භ කළ ශ්‍රී ලාංකීය software සහ digital solutions සමාගමක්. දැන් කාර්යාලය මාලබේ Suncity Tower එකේ. ව්‍යාපෘති 50+ක්, 15+ක කණ්ඩායමක්, විදේශීය ගනුදෙනුකරුවන් සහ **Best Tech Startup Award 2024**. CEO සහ Lead Developer: **බුද්ධික කවීජ**. වැඩි විස්තර: [About](/about).',
-    sl: 'WebPoint.lk kiyanne **2020** Colombo wala patan gaththa Sri Lankan software company ekak. Dan office eka Malabe Suncity Tower eke. Projects 50+, team eka 15+, foreign clients, **Best Tech Startup Award 2024** labuna. CEO & Lead Developer: **Buddhika Kaveeja**. Wadi wisthara: [About](/about).',
+    en: 'WebPoint.lk is a Sri Lankan software and digital solutions company founded in **2020** in Colombo, now based at Jana Jaya City Mall, Rajagiriya, Colombo. We have delivered 50+ projects, grown to a 15+ member team, serve international clients and won the **Best Tech Startup Award 2024**. CEO & Lead Developer: **Buddhika Kaveeja**. More on [About](/about).',
+    si: 'WebPoint.lk කියන්නේ **2020** දී කොළඹ ආරම්භ කළ ශ්‍රී ලාංකීය software සහ digital solutions සමාගමක්. දැන් කාර්යාලය රාජගිරියේ Jana Jaya City Mall එකේ. ව්‍යාපෘති 50+ක්, 15+ක කණ්ඩායමක්, විදේශීය ගනුදෙනුකරුවන් සහ **Best Tech Startup Award 2024**. CEO සහ Lead Developer: **බුද්ධික කවීජ**. වැඩි විස්තර: [About](/about).',
+    sl: 'WebPoint.lk kiyanne **2020** Colombo wala patan gaththa Sri Lankan software company ekak. Dan office eka Rajagiriya Jana Jaya City Mall eke. Projects 50+, team eka 15+, foreign clients, **Best Tech Startup Award 2024** labuna. CEO & Lead Developer: **Buddhika Kaveeja**. Wadi wisthara: [About](/about).',
   },
   price: null, // built from the topics below
   unknown: {

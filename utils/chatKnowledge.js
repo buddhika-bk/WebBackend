@@ -21,14 +21,14 @@ const systemsText = () => catalog.map((p) => {
 const COMPANY = `
 # WebPoint.lk — company facts
 - WebPoint.lk is a Sri Lankan software and digital solutions company, founded in 2020 in Colombo.
-- Office: Suncity Tower, Malabe, Colombo, Sri Lanka.
+- Office: Jana Jaya City Mall, Rajagiriya, Colombo, Sri Lanka.
 - Phone: 070 731 2180 or 071 664 6377. WhatsApp: 070 731 2180 or 070 664 6255 (https://wa.me/94707312180).
 - Email: info@webpoint.lk (support for existing clients: support@webpoint.lk).
 - Opening hours: Monday–Friday 9:00 AM – 6:00 PM, Saturday 9:00 AM – 1:00 PM, Sunday closed.
 - The contact form on /contact gets a reply within 24 hours.
 - Mission: empower businesses with innovative digital solutions that drive growth and success.
 - Vision: to be Sri Lanka's leading digital transformation partner for businesses worldwide.
-- History: 2020 founded in Colombo · 2021 first 50+ projects · 2022 grew to 15+ team members · 2023 started serving international clients · 2024 Best Tech Startup Award · 2025 new headquarters in Malabe.
+- History: 2020 founded in Colombo · 2021 first 50+ projects · 2022 grew to 15+ team members · 2023 started serving international clients · 2024 Best Tech Startup Award · 2025 new headquarters.
 - Team: Buddhika Kaveeja (CEO & Lead Developer), Ruchira Ransika (Head of Operations), Nelinka Adikari (General Manager), Mihin Malavige (Digital Marketing Head).
 
 # Main services (custom work, priced per project)
